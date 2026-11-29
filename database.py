@@ -176,7 +176,7 @@ def init_db():
                 VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 200000, 0)
             """, (
                 DEFAULT_PAGE_ID,
-                "Tuvshok Кино & Драма Суваг",
+                "Gerege AI Үндсэн Салбар",
                 "entertainment",
                 page_token,
                 # B1 (Phase 52): was the published literal, so the default page of every fresh
@@ -1211,6 +1211,13 @@ def get_page(page_id: str, mask_secrets: bool = False, include_magic_token: bool
     if not row:
         return None
     d = dict(row)
+    try:
+        from core.field_crypto import decrypt_secret
+        for _sec_col in ("qpay_password", "telegram_bot_token", "gemini_api_key", "page_access_token"):
+            if d.get(_sec_col):
+                d[_sec_col] = decrypt_secret(d[_sec_col])
+    except Exception:
+        pass
     d["has_custom_gemini_key"] = bool(d.get("gemini_api_key"))
     d["has_password"] = bool(d.get("client_password_hash"))
     if mask_secrets:
@@ -2033,7 +2040,9 @@ def get_fintech_summary(page_id: Optional[str] = None) -> Dict[str, Any]:
     }
 
 def update_page_qpay_settings(page_id: str, username: str, password: str, invoice_code: str, ebarimt_enabled: int = 1) -> bool:
-    """Хуудасны QPay тохиргоог хадгалах"""
+    """Хуудасны QPay тохиргоог хадгалах (production/DB_FIELD_ENCRYPTION_KEY үед нууц үгийг шифрлэнэ)"""
+    from core.field_crypto import encrypt_secret
+    stored_pw = encrypt_secret(password.strip())
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -2041,7 +2050,7 @@ def update_page_qpay_settings(page_id: str, username: str, password: str, invoic
             UPDATE pages
             SET qpay_username = ?, qpay_password = ?, qpay_invoice_code = ?, ebarimt_enabled = ?
             WHERE page_id = ?
-        """, (username.strip(), password.strip(), invoice_code.strip(), int(ebarimt_enabled), str(page_id)))
+        """, (username.strip(), stored_pw, invoice_code.strip(), int(ebarimt_enabled), str(page_id)))
         success = cursor.rowcount > 0
         conn.commit()
         # Phase 55 (F-55-1): released in a `finally`. A reader that raised leaked its
@@ -2292,7 +2301,9 @@ def update_page_telegram_settings(
     report_time: str = "08:30",
     report_enabled: int = 1
 ) -> bool:
-    """Хуудасны Telegram эзний тохиргоог хадгалах"""
+    """Хуудасны Telegram эзний тохиргоог хадгалах (production/DB_FIELD_ENCRYPTION_KEY үед токеныг шифрлэнэ)"""
+    from core.field_crypto import encrypt_secret
+    stored_tok = encrypt_secret(bot_token.strip())
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -2301,7 +2312,7 @@ def update_page_telegram_settings(
             SET telegram_bot_token = ?, telegram_manager_chat_id = ?,
                 daily_report_time = ?, daily_report_enabled = ?
             WHERE page_id = ?
-        """, (bot_token.strip(), manager_chat_id.strip(), report_time.strip(), int(report_enabled), str(page_id)))
+        """, (stored_tok, manager_chat_id.strip(), report_time.strip(), int(report_enabled), str(page_id)))
         success = cursor.rowcount > 0
         conn.commit()
         # Phase 55 (F-55-1): released in a `finally`. A reader that raised leaked its

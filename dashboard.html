@@ -231,20 +231,20 @@
           </div>
 
           <!-- Admin View: Branch Selector -->
-          <div id="agency-page-container" class="flex items-center gap-2 pl-3 sm:pl-4 border-l border-stone-200 min-w-0">
+          <div id="agency-page-container" class="flex flex-wrap items-center gap-2 pl-2 sm:pl-4 border-l border-stone-200 min-w-0">
             <div class="relative shrink-0">
-              <select id="agency-page-select" onchange="handlePageSwitch(this.value)" class="bg-white border border-stone-200 rounded-xl pl-3 pr-8 py-1.5 text-xs font-semibold text-stone-800 focus:outline-none focus:border-emerald-600 cursor-pointer appearance-none shadow-sm max-w-[170px] sm:max-w-[240px] truncate">
+              <select id="agency-page-select" onchange="handlePageSwitch(this.value)" class="bg-white border border-stone-200 rounded-xl pl-3 pr-8 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-stone-800 focus:outline-none focus:border-emerald-600 cursor-pointer appearance-none shadow-sm max-w-[155px] sm:max-w-[240px] truncate">
                 <option value="100799479495809">Gerege AI Үндсэн Салбар</option>
               </select>
               <i class="fa-solid fa-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-stone-400 pointer-events-none"></i>
             </div>
 
-            <button onclick="openAddPageModal()" class="btn-action-secondary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:border-emerald-400 shrink-0" title="Шинэ салбар нэмэх">
+            <button onclick="openAddPageModal()" class="btn-action-secondary px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:border-emerald-400 shrink-0" title="Шинэ салбар нэмэх">
               <i class="fa-solid fa-plus text-[10px] text-emerald-600"></i>
               <span class="hidden sm:inline">Салбар нэмэх</span>
             </button>
 
-            <button onclick="openClientAccessModal()" class="btn-action-secondary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:border-amber-400 shrink-0" title="Салбарын шууд холбоос ба нэвтрэх эрх">
+            <button onclick="openClientAccessModal()" class="btn-action-secondary px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm hover:border-amber-400 shrink-0" title="Салбарын шууд холбоос ба нэвтрэх эрх">
               <i class="fa-solid fa-key text-[10px] text-amber-500"></i>
               <span class="hidden sm:inline">Холбоос & Эрх</span>
             </button>
@@ -260,23 +260,23 @@
         </div>
 
         <!-- Right: Actions & Profile -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button onclick="openGoogleSheetsModal()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Google Sheets болон Excel олон хуудас холбох">
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <button onclick="openGoogleSheetsModal()" class="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Google Sheets болон Excel олон хуудас холбох">
             <i class="fa-solid fa-table-cells text-emerald-600 text-xs"></i>
             <span class="hidden md:inline">Хүснэгт холбох</span>
           </button>
 
-          <button id="btn-export-excel" onclick="downloadExcel()" class="btn-action-secondary px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Харилцагчдын бүртгэлийг Excel (.xlsx) файлаар татах">
+          <button id="btn-export-excel" onclick="downloadExcel()" class="btn-action-secondary px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Харилцагчдын бүртгэлийг Excel (.xlsx) файлаар татах">
             <i class="fa-solid fa-file-excel text-emerald-600 text-xs"></i>
             <span class="hidden md:inline">Excel татах</span>
           </button>
 
-          <span id="user-role-badge" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white border border-stone-200 text-stone-800 flex items-center gap-1.5 shadow-sm">
+          <span id="user-role-badge" class="hidden sm:flex px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-white border border-stone-200 text-stone-800 items-center gap-1.5 shadow-sm">
             <i class="fa-solid fa-shield-halved text-emerald-600 text-xs"></i>
             <span id="user-role-text">Удирдлага</span>
           </span>
 
-          <button onclick="handleLogout()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-red-50 text-stone-600 hover:text-red-600 border border-stone-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Системээс гарах">
+          <button onclick="handleLogout()" class="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl bg-white hover:bg-red-50 text-stone-600 hover:text-red-600 border border-stone-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Системээс гарах">
             <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
             <span class="hidden lg:inline">Гарах</span>
           </button>
@@ -1810,7 +1810,7 @@
 
               <div>
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Дансны дугаар:</label>
-                <input id="input-account-number" type="text" value="97001500 2815116628" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono font-bold focus:outline-none focus:border-emerald-600">
+                <input id="input-account-number" type="text" value="" placeholder="Дансны дугаар" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono font-bold focus:outline-none focus:border-emerald-600">
               </div>
 
               <div>
@@ -1919,7 +1919,7 @@
             <div class="space-y-1.5">
               <label class="text-stone-400 block text-[11px]">Callback URL:</label>
               <div class="flex gap-2">
-                <input id="settings-webhook-callback-url" readonly type="text" class="flex-1 bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3 py-2 font-mono text-xs text-emerald-300 select-all focus:outline-none">
+                <input id="settings-webhook-callback-url" readonly type="text" class="flex-1 bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3 py-2 font-mono text-xs text-emerald-800 select-all focus:outline-none">
                 <button type="button" onclick="copyWebhookCallbackUrl()" class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-semibold transition flex items-center gap-1 shrink-0">
                   <i class="fa-solid fa-copy"></i> <span>Хуулах</span>
                 </button>
@@ -1948,7 +1948,7 @@
           </div>
 
           <div class="flex justify-between items-center pt-3">
-            <button id="btn-delete-page" onclick="handleDeleteCurrentPage()" class="px-4 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white text-xs font-bold border border-red-500/30 transition">
+            <button id="btn-delete-page" onclick="handleDeleteCurrentPage()" class="px-4 py-2 rounded-xl bg-red-50 hover:bg-red-600 text-red-700 hover:text-white text-xs font-bold border border-red-200 transition">
               <i class="fa-solid fa-trash mr-1"></i> Салбарыг устгах
             </button>
             <button onclick="saveCurrentPageSettings()" class="btn-action-primary px-5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition">
@@ -2709,10 +2709,17 @@
 
     function handlePageSwitch(pageId) {
       activePageId = pageId;
+      selectedInboxSessionId = null;
       updatePageUI();
       loadLeads();
       loadSessions();
       loadKnowledge();
+      loadFintechData();
+      loadCargoData();
+      loadExecutiveData();
+      loadMarketingData();
+      if (typeof loadAppointmentsData === 'function') loadAppointmentsData();
+      if (typeof loadNoflowAutomationData === 'function') loadNoflowAutomationData();
       showToast('Харилцагчийн хуудас солигдлоо!');
     }
 
@@ -2957,7 +2964,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200/80">
               <div class="text-xs text-stone-500 mb-1">🍿 Идэвхтэй цувралууд</div>
-              <div class="text-xl font-mono font-bold text-stone-900">12 цуврал</div>
+              <div class="text-xl font-mono font-bold text-stone-900">0 үйлчилгээ</div>
               <div class="text-[10px] text-stone-400 mt-0.5">Шинэ ангиуд орсон</div>
             </div>
             <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
@@ -3227,7 +3234,7 @@
                 <span>Хуудас</span>
               </a>
               ${!isPaid ? `
-                <button onclick="simulateInvoicePayment('${inv.invoice_id}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1" title="1 секундэд автоматаар баталгаажуулж турших">
+                <button data-invoice-id="${escapeHtml(inv.invoice_id)}" onclick="simulateInvoicePayment(this.dataset.invoiceId)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1" title="1 секундэд автоматаар баталгаажуулж турших">
                   <span>⚡ Төлөх (Sim)</span>
                 </button>
               ` : ''}
@@ -3441,7 +3448,7 @@
             <td class="p-3.5 whitespace-nowrap">${statusBadge}</td>
             <td class="p-3.5 text-right whitespace-nowrap space-x-1">
               ${p.status !== 'DELIVERED' ? `
-                <button onclick="markCargoDelivered('${p.tracking_code}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1" title="Хэрэглэгчид гардуулж өгөх">
+                <button data-tracking-code="${escapeHtml(p.tracking_code)}" onclick="markCargoDelivered(this.dataset.trackingCode)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1" title="Хэрэглэгчид гардуулж өгөх">
                   <i class="fa-solid fa-box-open text-[10px]"></i>
                   <span>Олгох</span>
                 </button>
@@ -3489,13 +3496,15 @@
       const file = fileInput.files[0];
       const formData = new FormData();
       formData.append('file', file);
+      if (activePageId) formData.append('page_id', activePageId);
 
       const btn = document.getElementById('btn-submit-manifest');
       btn.disabled = true;
       btn.innerText = 'Импортлож байна...';
 
       try {
-        const res = await fetch('/api/cargo/import-manifest', {
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/cargo/import-manifest' + pidQuery, {
           method: 'POST',
           body: formData
         });
@@ -3519,9 +3528,10 @@
     let currentReportPeriod = 'yesterday';
 
     async function loadExecutiveData() {
+      const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
       try {
         // 1. Settings
-        const setRes = await fetch('/api/executive/settings');
+        const setRes = await fetch('/api/executive/settings' + pidQuery);
         if (setRes.ok) {
           const cfg = await setRes.json();
           document.getElementById('exec-manager-chat-id').textContent = cfg.telegram_manager_chat_id || 'Тохируулаагүй (Хүлээгдэж байна)';
@@ -3586,7 +3596,8 @@
           dateQuery = `?date_str=${y.toISOString().slice(0, 10)}`;
         }
 
-        const res = await fetch(`/api/executive/preview${dateQuery}`);
+        const pidPart = activePageId ? `&page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch(`/api/executive/preview${dateQuery}${pidPart}`);
         if (res.ok) {
           const data = await res.json();
           document.getElementById('exec-report-preview-text').textContent = data.report_text || '';
@@ -3629,10 +3640,11 @@
           dateStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         }
 
-        const res = await fetch('/api/executive/send-report', {
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/executive/send-report' + pidQuery, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({date_str: dateStr})
+          body: JSON.stringify({date_str: dateStr, page_id: activePageId || undefined})
         });
         const data = await res.json();
         if (data.success) {
@@ -3672,10 +3684,12 @@
       btn.innerText = 'Хадгалж байна...';
 
       try {
-        const res = await fetch('/api/executive/settings', {
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/executive/settings' + pidQuery, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify(Object.assign({
+            page_id: activePageId || undefined,
             telegram_manager_chat_id: chatId,
             daily_report_time: reportTime,
             daily_report_enabled: enabled
@@ -3750,7 +3764,7 @@
       } else if (type === 'entertainment') {
         document.getElementById('modal-page-name').value = "Шинэ Кино Суваг";
         document.getElementById('modal-bank-name').value = "ГОЛОМТ БАНК";
-        document.getElementById('modal-bank-acc').value = "97001500 2815116628";
+        document.getElementById('modal-bank-acc').value = "";
         document.getElementById('modal-desc').value = "Шинэ кино, цувралуудыг VIP сувагт үзүүлнэ. Хандивын баримтаа чатаар илгээж линк авна уу.";
       }
     }
@@ -4295,12 +4309,17 @@
       const btn = document.getElementById('takeover-btn');
       const isCurrentlyHuman = btn.innerText.includes('AI-д буцаах');
 
-      const res = await fetch('/api/sessions/' + encodeURIComponent(selectedInboxSessionId) + '/takeover', {
+      const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+      const res = await fetch('/api/sessions/' + encodeURIComponent(selectedInboxSessionId) + '/takeover' + pidQuery, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ takeover: !isCurrentlyHuman })
+        body: JSON.stringify({ takeover: !isCurrentlyHuman, page_id: activePageId || undefined })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.detail || 'Шилжүүлэг амжилтгүй боллоо.', 'error');
+        return;
+      }
       updateTakeoverBtnUI(data.is_human_takeover);
       loadSessions();
     }
@@ -4312,21 +4331,16 @@
       const msg = txtInput.value.trim();
       if (!msg) return;
 
-      // Phase 57 (F-57-1). The input was cleared BEFORE the request and the response was never
-      // read, so a refused send looked exactly like a delivered one and the manager's text was
-      // already gone. The server does refuse, for real: measured live, an unknown session answers
-      // 404 "Сесс олдсонгүй! (Session not found in this tenant)", an unresolvable tenant answers
-      // 403, and an empty message answers 400. The text is restored on failure so the reply can be
-      // corrected and sent again instead of retyped from memory.
-      const sendRes = await fetch('/api/sessions/' + encodeURIComponent(selectedInboxSessionId) + '/send', {
+      const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+      const sendRes = await fetch('/api/sessions/' + encodeURIComponent(selectedInboxSessionId) + '/send' + pidQuery, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: msg, page_id: activePageId })
+        body: JSON.stringify({ message: msg, page_id: activePageId || undefined })
       });
       const sendData = await sendRes.json().catch(() => ({}));
       if (!sendRes.ok || sendData.error) {
         txtInput.value = msg;
-        showToast(sendData.detail || sendData.error || sendData.message || 'Мессеж илгээгдсэнгүй.');
+        showToast(sendData.detail || sendData.error || sendData.message || 'Мессеж илгээгдсэнгүй.', 'error');
         return;
       }
       txtInput.value = '';
@@ -4335,7 +4349,7 @@
     }
 
     // ==================== TOAST NOTIFICATION ====================
-    function showToast(message) {
+    function showToast(message, type = 'success') {
       let toast = document.getElementById('custom-toast');
       if (!toast) {
         toast = document.createElement('div');
@@ -4343,7 +4357,11 @@
         toast.className = 'fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-[#1C1917] text-white text-xs font-semibold shadow-2xl border border-stone-700 flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2 pointer-events-none';
         document.body.appendChild(toast);
       }
-      toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-300 text-sm"></i> <span>${escapeHtml(message)}</span>`;
+      const isErr = type === 'error' || String(message || '').startsWith('❌') || String(message || '').startsWith('⚠️');
+      const iconHtml = isErr
+        ? '<i class="fa-solid fa-circle-exclamation text-rose-400 text-sm"></i>'
+        : '<i class="fa-solid fa-circle-check text-emerald-300 text-sm"></i>';
+      toast.innerHTML = `${iconHtml} <span>${escapeHtml(message)}</span>`;
       toast.classList.remove('opacity-0', 'translate-y-2');
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-y-2');
@@ -4871,7 +4889,7 @@
 
             <div class="flex items-center gap-2 shrink-0">
               ${openAction}
-              <button onclick="handleDeleteSheetItem('${escapeHtml(s.id)}')" class="w-7 h-7 rounded-lg bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white transition flex items-center justify-center text-xs" title="Хүснэгтийг хасах">
+              <button data-sheet-id="${escapeHtml(s.id)}" onclick="handleDeleteSheetItem(this.dataset.sheetId)" class="w-7 h-7 rounded-lg bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white transition flex items-center justify-center text-xs" title="Хүснэгтийг хасах">
                 <i class="fa-solid fa-trash text-[10px]"></i>
               </button>
             </div>
@@ -5273,7 +5291,7 @@
         }
 
         // 3. Campaigns History
-        const campRes = await fetch('/api/retention/campaigns?limit=15');
+        const campRes = await fetch('/api/retention/campaigns?limit=15' + (activePageId ? `&page_id=${encodeURIComponent(activePageId)}` : ''));
         if (campRes.ok) {
           const camps = await campRes.json();
           renderCampaignsTable(camps);
@@ -5317,10 +5335,12 @@
       btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Илгээж байна...</span>`;
 
       try {
-        const res = await fetch('/api/retention/broadcast', {
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/retention/broadcast' + pidQuery, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({
+            page_id: activePageId || undefined,
             title: title,
             message: message,
             target_segment: segment,
@@ -5369,10 +5389,12 @@
       }
 
       try {
-        const res = await fetch('/api/retention/rules', {
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/retention/rules' + pidQuery, {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({
+            page_id: activePageId || undefined,
             rule_type: ruleType,
             delay_hours: delay,
             message_template: template,
@@ -5396,7 +5418,8 @@
       btn.disabled = true;
       btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Шалгаж байна...</span>`;
       try {
-        const res = await fetch('/api/retention/trigger-checks', {method: 'POST'});
+        const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
+        const res = await fetch('/api/retention/trigger-checks' + pidQuery, {method: 'POST'});
         const data = await res.json();
         if (data.success) {
           const s = data.stats || {};

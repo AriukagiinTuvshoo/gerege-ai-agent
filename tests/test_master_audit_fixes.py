@@ -112,6 +112,64 @@ def test_p1_delete_customer_data_deletes_messages():
     assert deleted["messages"] >= 1
 
 
+def test_v2_upload_receipt_blocks_tg_spoof():
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+    res = client.post(
+        "/api/upload-receipt",
+        files={"file": ("receipt.png", png_bytes, "image/png")},
+        data={"sender_id": "tg_999888"},
+    )
+    assert res.status_code == 403
+
+
+def test_v2_unknown_branch_slug_returns_404():
+    res = client.get("/definitely-unknown-slug-xyz-999")
+    assert res.status_code == 404
+
+
+def test_v2_magic_token_does_not_flood_sessions():
+    database.init_db()
+    pid = f"audit_magic_{uuid.uuid4().hex[:6]}"
+    database.save_page(page_id=pid, name="Magic Flood Test")
+    page = database.get_page(pid, include_magic_token=True)
+    magic = page["client_magic_token"]
+
+    conn = database.get_connection()
+    before = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+    conn.close()
+
+    for _ in range(5):
+        r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {magic}"})
+        assert r.status_code == 200
+        assert r.json()["authenticated"] is True
+
+    conn = database.get_connection()
+    after = conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+    conn.close()
+    assert after == before, f"Magic token created {after - before} session rows"
+
+
+def test_v2_db_field_encryption_at_rest():
+    database.init_db()
+    pid = f"audit_enc_{uuid.uuid4().hex[:6]}"
+    database.save_page(page_id=pid, name="Encrypt Test")
+    old_key = os.environ.get("DB_FIELD_ENCRYPTION_KEY")
+    os.environ["DB_FIELD_ENCRYPTION_KEY"] = "test-strong-encryption-key-2026"
+    try:
+        database.update_page_qpay_settings(pid, "user1", "super_secret_pw", "INV_CODE", 1)
+        conn = database.get_connection()
+        raw_pw = conn.execute("SELECT qpay_password FROM pages WHERE page_id = ?", (pid,)).fetchone()[0]
+        conn.close()
+        assert raw_pw.startswith("enc:v1:"), f"Expected encrypted value, got {raw_pw!r}"
+        hydrated = database.get_page(pid)
+        assert hydrated["qpay_password"] == "super_secret_pw"
+    finally:
+        if old_key is None:
+            os.environ.pop("DB_FIELD_ENCRYPTION_KEY", None)
+        else:
+            os.environ["DB_FIELD_ENCRYPTION_KEY"] = old_key
+
+
 if __name__ == "__main__":
     test_p0_2_no_broken_script_comment_in_templates()
     print("[PASS] test_p0_2_no_broken_script_comment_in_templates")

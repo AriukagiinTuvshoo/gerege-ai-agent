@@ -189,11 +189,36 @@ def generate_ebarimt(amount: int, merchant_tin: str = "6408194", company_name: s
             "issued_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
-    # POSAPI 3.0 endpoint тохируулсан үед гадаад сервисийн хариуг ашиглах (fallback-гүй)
+    # Бодит POSAPI 3.0 HTTP хүсэлт (EBARIMT_POSAPI_URL тохируулсан үед)
+    lottery = ""
+    qr_data = ""
+    posapi_error = None
+    try:
+        payload = {
+            "amount": float(amount),
+            "vat": float(vat),
+            "cityTax": float(city_tax),
+            "merchantTin": merchant_tin,
+            "type": "B2C_RECEIPT",
+        }
+        with httpx.Client(timeout=8.0) as client:
+            resp = client.post(posapi_url, json=payload)
+            if resp.status_code == 200:
+                body = resp.json() if resp.content else {}
+                lottery = str(body.get("lottery") or "").strip()
+                qr_data = str(body.get("qrData") or body.get("qr_data") or "").strip()
+            else:
+                posapi_error = f"http_{resp.status_code}"
+                logger.warning(f"POSAPI 3.0 non-200 response: {resp.status_code}")
+    except Exception as exc:
+        posapi_error = type(exc).__name__
+        logger.warning(f"POSAPI 3.0 request failed: {exc}")
+
     return {
-        "lottery": "",
-        "qr_data": "",
+        "lottery": lottery,
+        "qr_data": qr_data,
         "posapi_configured": True,
+        "posapi_error": posapi_error,
         "amount": amount,
         "subtotal": subtotal,
         "vat": vat,

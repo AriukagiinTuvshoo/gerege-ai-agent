@@ -858,8 +858,12 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
 async def get_widget_js():
     return FileResponse("widget.js", media_type="application/javascript")
 
+import secrets as _web_secrets
+_EPHEMERAL_WEB_CHAT_SECRET = _web_secrets.token_hex(32)
+
+
 def _sign_web_sender_id(sender_id: str) -> str:
-    secret = (os.getenv("APP_SECRET_KEY") or os.getenv("SESSION_SECRET") or "gerege-web-chat-secret").encode("utf-8")
+    secret = (os.getenv("APP_SECRET_KEY") or os.getenv("SESSION_SECRET") or _EPHEMERAL_WEB_CHAT_SECRET).encode("utf-8")
     sig = hmac.new(secret, sender_id.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
     return f"{sender_id}.{sig}"
 
@@ -875,7 +879,7 @@ def _resolve_safe_web_sender_id(request: Request, requested_sender_id: Optional[
     if user:
         return (raw_sid or f"web_auth_{user.get('page_id', 'admin')}"), None
 
-    cookie_val = request.cookies.get("gerege_web_sid", "")
+    cookie_val = request.headers.get("X-Gerege-Web-Sid") or request.cookies.get("gerege_web_sid", "")
     if cookie_val and "." in cookie_val:
         cid, csig = cookie_val.rsplit(".", 1)
         expected = _sign_web_sender_id(cid).rsplit(".", 1)[1]
@@ -929,6 +933,7 @@ async def web_chat_endpoint(payload: Dict[str, Any], request: Request, backgroun
     resp = JSONResponse(result)
     if new_web_cookie:
         resp.set_cookie("gerege_web_sid", new_web_cookie, httponly=True, samesite="lax", max_age=86400 * 30)
+        resp.headers["X-Gerege-Web-Sid"] = new_web_cookie
     return resp
 
 @app.post("/api/manychat")
@@ -1024,17 +1029,22 @@ async def upload_receipt_endpoint(
     )
     if not is_valid_image:
         raise HTTPException(status_code=400, detail="Зөвхөн PNG, JPEG, GIF, WebP зурган файл оруулна уу!")
+    effective_sender_id, new_web_cookie = _resolve_safe_web_sender_id(request, sender_id, user)
     result = await asyncio.to_thread(
         agent.process_message,
         text=text or "",
         image_bytes=image_bytes,
-        sender_id=sender_id or "web_simulator_user",
+        sender_id=effective_sender_id,
         channel="web_simulator",
         page_id=target_page_id
     )
     if result.get("registered") and result.get("reg_info"):
-        background_tasks.add_task(notify_manager_telegram, result["reg_info"])
-    return JSONResponse(result)
+        background_tasks.add_task(notify_manager_telegram, result["reg_info"], target_page_id)
+    resp = JSONResponse(result)
+    if new_web_cookie:
+        resp.set_cookie("gerege_web_sid", new_web_cookie, httponly=True, samesite="lax", max_age=86400 * 30)
+        resp.headers["X-Gerege-Web-Sid"] = new_web_cookie
+    return resp
 
 # -------------------------------------------------------------
 # 7. MULTI-TENANT PAGES / CLIENTS CRUD (Эрхийн Шалгалттай)
@@ -3032,12 +3042,15 @@ async def scan_cargo_package_api(payload: Dict[str, Any], request: Request):
     code = _payload_text(payload, "tracking_code")
     if not code:
         return JSONResponse(status_code=400, content={"error": "tracking_code is required"})
+    target_pid = pid or database.DEFAULT_PAGE_ID
+    if not database.get_page(target_pid):
+        raise HTTPException(status_code=404, detail="Салбар олдсонгүй")
     loc = payload.get("location", "УБ Төв Агуулах")
     # Phase 36 (F-36-3): honour a trusted proxy's X-Forwarded-Proto so a TLS-terminated
     # deployment does not mint http:// payment callbacks and pay-page links.
     base_url = core_rate_limit.build_external_base_url(request)
     res = await cargo_service.scan_and_notify_package(
-        page_id=pid or database.DEFAULT_PAGE_ID,
+        page_id=target_pid,
         tracking_code=code,
         location=loc,
         weight_kg=payload.get("weight_kg"),
@@ -3992,18 +4005,20 @@ async def serve_branch_portal_or_page(branch_slug: str):
             matched_page = p
             break
 
+    if not matched_page:
+        raise HTTPException(status_code=404, detail="Салбар олдсонгүй")
+
     with open("dashboard.html", "r", encoding="utf-8") as f:
         html_str = f.read()
 
-    if matched_page:
-        # Inject safe branch hint (never exposes admin token, only pre-selects branch for client login)
-        branch_hint = json.dumps({
-            "page_id": matched_page.get("page_id"),
-            "name": matched_page.get("name"),
-            "client_username": matched_page.get("client_username") or ""
-        }, ensure_ascii=False).replace("<", "\\u003c")
-        inject_script = f"<script>window.__INITIAL_BRANCH_HINT__ = {branch_hint};</script></head>"
-        html_str = html_str.replace("</head>", inject_script, 1)
+    # Inject safe branch hint (never exposes admin token, only pre-selects branch for client login)
+    branch_hint = json.dumps({
+        "page_id": matched_page.get("page_id"),
+        "name": matched_page.get("name"),
+        "client_username": matched_page.get("client_username") or ""
+    }, ensure_ascii=False).replace("<", "\\u003c")
+    inject_script = f"<script>window.__INITIAL_BRANCH_HINT__ = {branch_hint};</script></head>"
+    html_str = html_str.replace("</head>", inject_script, 1)
 
     return html_str
 

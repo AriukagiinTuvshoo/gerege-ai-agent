@@ -828,7 +828,8 @@ def get_db_connection(sqlite_path: Optional[str] = None):
         return PostgresCompatConnection(raw_conn)
 
     path = get_sqlite_db_path(sqlite_path)
-    conn = sqlite3.connect(path, timeout=15.0, factory=RollbackOnCloseConnection)
+    is_uri = isinstance(path, str) and path.startswith("file:")
+    conn = sqlite3.connect(path, timeout=15.0, factory=RollbackOnCloseConnection, uri=is_uri)
     conn.row_factory = sqlite3.Row
     # Phase 57 (F-57-7). These three PRAGMAs shared one `except Exception: pass`, so the first one
     # that failed silently discarded the other two - and `PRAGMA foreign_keys=ON` is load-bearing:

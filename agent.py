@@ -95,7 +95,6 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
 ХОЛБООСУУД:
 - Telegram групп: {links.get('telegram_group', '')}
 - Facebook групп: {links.get('facebook_group', '')}
-- VIP холбоос / Вэб: {links.get('vip_channel', '')}
 
 ТҮГЭЭМЭЛ АСУУЛТ, ХАРИУЛТУУД (FAQ):
 {faqs_str if faqs_str else "- Одоогоор FAQ оруулаагүй."}
@@ -137,15 +136,14 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
     # Fallback to default
     kb_text = knowledge_base.get_knowledge_prompt_text()
     return f"""
-Та бол "Tuvshok Кино & Драма Суваг"-ийн албан ёсны ухаалаг AI туслах юм.
+Та бол "Gerege AI"-ийн албан ёсны ухаалаг AI туслах юм.
 
 {kb_text}
 
 ТАНЫ ҮҮРЭГ БА ДҮРЭМ:
 1. Монгол хэлээр маш найрсаг, товч тодорхой, эелдэг харилцана.
-2. Кино үзэх талаар асуувал Голомт банкны данс руу хандиваа шилжүүлээд баримтаа зургаар явуулахад линк очно гэдгийг хэлнэ.
-3. Хэрэв хэрэглэгч нэр, утсаа өгвөл заавал 'register_customer' багажийг дуудаж хадгална.
-4. Хэрэв банкны гүйлгээний баримт ирвэл шалгаж албан ёсны Telegram болон Facebook группын холбоосуудыг шууд өгнө.
+2. Хэрэв хэрэглэгч нэр, утсаа өгвөл заавал 'register_customer' багажийг дуудаж хадгална.
+3. Төлбөрийн баримт ирвэл менежер эсвэл QPay систем баталгаажуулсны дараа үйлчилгээ идэвхжихийг эелдэгээр мэдэгдэнэ.
 """
 
 def extract_phone_and_name_fallback(text: str) -> Optional[Dict[str, str]]:

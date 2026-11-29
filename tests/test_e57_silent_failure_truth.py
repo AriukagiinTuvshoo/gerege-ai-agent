@@ -285,7 +285,7 @@ class TestF577PragmaIsolation:
         assert fk == 1, "foreign-key enforcement was silently switched off"
         assert busy == 5000, "busy_timeout kept the connect() default instead of 5000"
         # root would not see the WAL failure at all; the guarantee above holds either way.
-        if os.geteuid() != 0:
+        if getattr(os, "geteuid", lambda: 1)() != 0:
             assert "journal_mode=WAL" in caplog.text
 
     def test_foreign_key_enforcement_is_what_refuses_a_missing_page(self, tmp_path):
@@ -1030,7 +1030,7 @@ class TestSweepsStayClosed:
                     owner = _owner(tree, node.lineno)
                     if owner is None:
                         continue
-                    found.add((rel, owner.name))
+                    found.add((rel.replace("\\", "/"), owner.name))
         assert found == expected, (
             "the set of silently-swallowed database writes changed: %s" % sorted(found)
         )

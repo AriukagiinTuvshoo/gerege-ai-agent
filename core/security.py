@@ -333,8 +333,13 @@ async def resolve_current_user(request: Request) -> Optional[Dict[str, Any]]:
 
     client_page = database.authenticate_client(token_str)
     if client_page:
-        sess_token = database.create_session(role="client", page_id=client_page["page_id"])
-        return database.get_session(sess_token)
+        # P0-13: Do NOT insert a new sessions row on every magic-token API request (prevents session flood).
+        return {
+            "session_token": token_str,
+            "role": "client",
+            "page_id": client_page["page_id"],
+            "via_magic_token": True,
+        }
 
     return None
 

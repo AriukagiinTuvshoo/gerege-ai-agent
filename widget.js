@@ -10,11 +10,16 @@
 
   const pageId = currentScript ? (currentScript.getAttribute('data-page-id') || currentScript.getAttribute('data-page')) : null;
 
-  // Session ID
-  let sessionId = localStorage.getItem('ai_widget_session_id');
+  // Session ID (safe against blocked third-party localStorage SecurityError)
+  let sessionId = null;
+  let signedWebSid = null;
+  try {
+    sessionId = localStorage.getItem('ai_widget_session_id');
+    signedWebSid = localStorage.getItem('ai_widget_signed_sid');
+  } catch (e) {}
   if (!sessionId) {
     sessionId = 'web_' + Math.random().toString(36).substring(2, 10);
-    localStorage.setItem('ai_widget_session_id', sessionId);
+    try { localStorage.setItem('ai_widget_session_id', sessionId); } catch (e) {}
   }
 
   // Handcrafted Organic & Tactile Design Styles
@@ -260,16 +265,23 @@
     msgsDiv.scrollTop = msgsDiv.scrollHeight;
 
     try {
+      const reqHeaders = { 'Content-Type': 'application/json' };
+      if (signedWebSid) reqHeaders['X-Gerege-Web-Sid'] = signedWebSid;
       const res = await fetch(serverUrl + '/api/chat', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: reqHeaders,
         body: JSON.stringify({ 
           message: text, 
           sender_id: sessionId,
           page_id: pageId || undefined
         })
       });
+      const respSid = res.headers && res.headers.get ? res.headers.get('X-Gerege-Web-Sid') : null;
+      if (respSid) {
+        signedWebSid = respSid;
+        try { localStorage.setItem('ai_widget_signed_sid', respSid); } catch (e) {}
+      }
       typingDiv.style.display = 'none';
       if (!res.ok) {
         appendMsg('bot', 'Уучлаарай, хүсэлт амжилтгүй боллоо (' + res.status + ').');

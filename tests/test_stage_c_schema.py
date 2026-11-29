@@ -362,6 +362,11 @@ def test_frozen_unique_constraints_match_the_models():
         for t in Base.metadata.sorted_tables
         for c in t.constraints
         if c.__class__.__name__ == "UniqueConstraint" and c.name
+    } | {
+        (t.name, idx.name, tuple(col.name for col in idx.columns))
+        for t in Base.metadata.sorted_tables
+        for idx in t.indexes
+        if idx.unique and idx.name
     }
     for table, name, columns in UNIQUE_CONSTRAINTS:
         assert (table, name, tuple(columns)) in model_uniques, (
