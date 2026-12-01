@@ -231,9 +231,8 @@ class AIAgent:
         - Хэрэв байхгүй бол админы үндсэн түлхүүрээр дуудна
         Буцаах утга: (client, is_custom_key)
         """
-        load_dotenv(override=True)
         current_env_key = os.getenv("GEMINI_API_KEY", "").strip()
-        if current_env_key and current_env_key != self.default_api_key:
+        if current_env_key != self.default_api_key:
             self._init_default_gemini()
 
         custom_key = (page_data.get("gemini_api_key") or "").strip() if page_data else ""
@@ -243,6 +242,8 @@ class AIAgent:
             try:
                 from google import genai
                 c = genai.Client(api_key=custom_key)
+                if len(self.clients_cache) >= 128:
+                    self.clients_cache.pop(next(iter(self.clients_cache)), None)
                 self.clients_cache[custom_key] = c
                 logger.info(f"Харилцагчийн хувийн Gemini Client үүслээ: Page {page_data.get('page_id')}")
                 return c, True
@@ -645,6 +646,8 @@ class AIAgent:
                 # as a verdict on the platform key (and vice versa).
                 ai_scope = "page" if is_custom_key else "default"
                 if session_key not in self.chat_sessions:
+                    if len(self.chat_sessions) >= 500:
+                        self.chat_sessions.pop(next(iter(self.chat_sessions)), None)
                     config = types.GenerateContentConfig(
                         system_instruction=sys_instruction,
                         tools=agent_tools,

@@ -197,6 +197,11 @@
       border-radius: 50%;
       border: 1px solid #44403C;
     }
+    @media (max-width: 639px) {
+      button, select, a[role="button"], .tab-btn {
+        min-height: 44px;
+      }
+    }
   </style>
 </head>
 
@@ -207,7 +212,7 @@
     
     <!-- ROW 1: BRAND LOGO & BRANCH SWITCHER & QUICK ACTIONS -->
     <div class="border-b border-stone-200/70">
-      <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3 sm:gap-4">
+      <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         
         <!-- Left: Brand & Branch Controls -->
         <div class="flex items-center gap-3 sm:gap-4 min-w-0">
@@ -231,7 +236,7 @@
           </div>
 
           <!-- Admin View: Branch Selector -->
-          <div id="agency-page-container" class="flex flex-wrap items-center gap-2 pl-2 sm:pl-4 border-l border-stone-200 min-w-0">
+          <div id="agency-page-container" class="flex items-center gap-1.5 sm:gap-2 pl-2 sm:pl-4 border-l border-stone-200 min-w-0">
             <div class="relative shrink-0">
               <select id="agency-page-select" onchange="handlePageSwitch(this.value)" class="bg-white border border-stone-200 rounded-xl pl-3 pr-8 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-stone-800 focus:outline-none focus:border-emerald-600 cursor-pointer appearance-none shadow-sm max-w-[155px] sm:max-w-[240px] truncate">
                 <option value="100799479495809">Gerege AI Үндсэн Салбар</option>
@@ -260,7 +265,11 @@
         </div>
 
         <!-- Right: Actions & Profile -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button onclick="openCommandPalette()" class="px-2.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Хурдан цэс хайх (Ctrl+K)">
+            <i class="fa-solid fa-magnifying-glass text-stone-500 text-xs"></i>
+            <span class="hidden xl:inline font-mono text-[10px] text-stone-500">⌘K</span>
+          </button>
           <button onclick="openGoogleSheetsModal()" class="px-3 py-2 sm:py-1.5 min-h-[44px] sm:min-h-0 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Google Sheets болон Excel олон хуудас холбох">
             <i class="fa-solid fa-table-cells text-emerald-600 text-xs"></i>
             <span class="hidden md:inline">Хүснэгт холбох</span>
@@ -285,9 +294,9 @@
       </div>
     </div>
 
-    <!-- ROW 2: CLEAN, SPACIOUS SUB-NAVIGATION -->
-    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 overflow-x-auto scrollbar-none">
-      <nav class="flex items-center gap-2 text-xs font-semibold">
+    <!-- ROW 2: CLEAN, WRAPPED SUB-NAVIGATION (0px overflow) -->
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5">
+      <nav class="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
         
         <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="tab-btn px-4 py-2 rounded-xl bg-white text-stone-900 border border-stone-200/90 shadow-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
           <i class="fa-solid fa-mobile-screen-button text-emerald-600 text-xs"></i>
@@ -1906,7 +1915,7 @@
           </div>
 
           <div class="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-3 text-xs">
-                <div class="font-bold text-stone-200 flex items-center justify-between">
+                <div class="font-bold text-stone-800 flex items-center justify-between">
                   <span>Meta Webhook холболтын мэдээлэл:</span>
                   <!-- Phase 49 (F-49-2): this badge was a hardcoded "Бэлэн" (Ready). It said
                        the Meta webhook was ready on an instance where META_VERIFY_TOKEN was
@@ -2656,10 +2665,12 @@
     let leadsData = [];
     let allPages = [];
     let activePageId = "100799479495809";
+    let activeTabId = 'simulator';
     let simulatorSenderId = 'sim_' + Math.random().toString(36).substring(2, 9);
 
     // Tab Switching
     function switchTab(tabId) {
+      activeTabId = tabId;
       document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.remove('bg-white', 'text-stone-900', 'border', 'border-stone-200/90', 'shadow-sm', 'font-semibold', 'bg-zinc-800', 'text-white');
@@ -2711,15 +2722,12 @@
       activePageId = pageId;
       selectedInboxSessionId = null;
       updatePageUI();
-      loadLeads();
-      loadSessions();
-      loadKnowledge();
-      loadFintechData();
-      loadCargoData();
-      loadExecutiveData();
-      loadMarketingData();
-      if (typeof loadAppointmentsData === 'function') loadAppointmentsData();
-      if (typeof loadNoflowAutomationData === 'function') loadNoflowAutomationData();
+      if (activeTabId === 'simulator') {
+        loadLeads();
+        loadKnowledge();
+      } else {
+        switchTab(activeTabId);
+      }
       showToast('Харилцагчийн хуудас солигдлоо!');
     }
 
@@ -4313,7 +4321,7 @@
       const res = await fetch('/api/sessions/' + encodeURIComponent(selectedInboxSessionId) + '/takeover' + pidQuery, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ takeover: !isCurrentlyHuman, page_id: activePageId || undefined })
+        body: JSON.stringify({ takeover: !isCurrentlyHuman })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -4349,6 +4357,19 @@
     }
 
     // ==================== TOAST NOTIFICATION ====================
+    function _formatToastMessage(message) {
+      if (message === null || message === undefined) return '';
+      if (typeof message === 'string') return message;
+      if (Array.isArray(message)) {
+        return message.map(item => (item && (item.msg || item.message)) || JSON.stringify(item)).join('; ');
+      }
+      if (typeof message === 'object') {
+        if (message.detail) return _formatToastMessage(message.detail);
+        return message.message || message.error || JSON.stringify(message);
+      }
+      return String(message);
+    }
+
     function showToast(message, type = 'success') {
       let toast = document.getElementById('custom-toast');
       if (!toast) {
@@ -4357,11 +4378,12 @@
         toast.className = 'fixed bottom-6 right-6 z-50 px-4 py-3 rounded-2xl bg-[#1C1917] text-white text-xs font-semibold shadow-2xl border border-stone-700 flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2 pointer-events-none';
         document.body.appendChild(toast);
       }
-      const isErr = type === 'error' || String(message || '').startsWith('❌') || String(message || '').startsWith('⚠️');
+      const formatted = _formatToastMessage(message);
+      const isErr = type === 'error' || formatted.startsWith('❌') || formatted.startsWith('⚠️');
       const iconHtml = isErr
         ? '<i class="fa-solid fa-circle-exclamation text-rose-400 text-sm"></i>'
         : '<i class="fa-solid fa-circle-check text-emerald-300 text-sm"></i>';
-      toast.innerHTML = `${iconHtml} <span>${escapeHtml(message)}</span>`;
+      toast.innerHTML = `${iconHtml} <span>${escapeHtml(formatted)}</span>`;
       toast.classList.remove('opacity-0', 'translate-y-2');
       setTimeout(() => {
         toast.classList.add('opacity-0', 'translate-y-2');
@@ -5798,6 +5820,79 @@
         alert('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'));
       }
     }
+
+    // ==================== COMMAND PALETTE (Ctrl+K / Cmd+K) ====================
+    const COMMAND_ITEMS = [
+      { id: 'simulator', group: 'Ажиллагаа', label: 'Туршилтын утас (AI Симулятор)', icon: 'fa-mobile-screen-button' },
+      { id: 'inbox', group: 'Ажиллагаа', label: 'Шууд чат (Unified Inbox)', icon: 'fa-comments' },
+      { id: 'leads', group: 'Ажиллагаа', label: 'Харилцагчийн сан (Leads CRM)', icon: 'fa-table-list' },
+      { id: 'appointments', group: 'Ажиллагаа', label: 'Цаг захиалга & Хуанли', icon: 'fa-calendar-check' },
+      { id: 'fintech', group: 'Орлого & Карго', label: 'Финтек & QPay v2', icon: 'fa-qrcode' },
+      { id: 'cargo', group: 'Орлого & Карго', label: 'Карго & Агуулахын удирдлага', icon: 'fa-box-open' },
+      { id: 'executive', group: 'Өсөлт & Тайлан', label: '08:30 Эзний Тайлан (Telegram)', icon: 'fa-chart-line' },
+      { id: 'marketing', group: 'Өсөлт & Тайлан', label: 'Маркетинг & Сэргээгч Broadcast', icon: 'fa-bullhorn' },
+      { id: 'automations', group: 'Өсөлт & Тайлан', label: 'Comment-to-DM & ROI Аналитик', icon: 'fa-bolt' },
+      { id: 'social', group: 'Өсөлт & Тайлан', label: 'Нийтлэлийн бэлдэц', icon: 'fa-pen-nib' },
+      { id: 'knowledge', group: 'Тохиргоо', label: 'Байгууллагын мэдээлэл (KB)', icon: 'fa-book-open' },
+      { id: 'links', group: 'Тохиргоо', label: 'Данс ба холбоос', icon: 'fa-credit-card' },
+      { id: 'settings', group: 'Тохиргоо', label: 'Сувгийн тохиргоо (Meta / QPay)', icon: 'fa-sliders' }
+    ];
+
+    function openCommandPalette() {
+      let modal = document.getElementById('cmd-palette-modal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'cmd-palette-modal';
+        modal.className = 'fixed inset-0 z-50 bg-stone-950/50 backdrop-blur-sm flex items-start justify-center pt-20 px-4 hidden';
+        modal.innerHTML = `
+          <div class="w-full max-w-lg rounded-2xl bg-white border border-stone-200 shadow-2xl overflow-hidden">
+            <div class="p-3 border-b border-stone-200 flex items-center gap-2.5">
+              <i class="fa-solid fa-magnifying-glass text-stone-400 text-sm"></i>
+              <input id="cmd-palette-input" type="text" placeholder="Цэс эсвэл модуль хайх... (Esc хаах)" class="flex-1 text-xs font-medium text-stone-900 focus:outline-none" oninput="renderCommandPaletteItems(this.value)">
+              <button onclick="closeCommandPalette()" class="px-2 py-1 rounded-lg bg-stone-100 text-[10px] font-mono text-stone-500">ESC</button>
+            </div>
+            <div id="cmd-palette-list" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+          </div>
+        `;
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeCommandPalette(); });
+        document.body.appendChild(modal);
+      }
+      modal.classList.remove('hidden');
+      const inp = document.getElementById('cmd-palette-input');
+      inp.value = '';
+      renderCommandPaletteItems('');
+      setTimeout(() => inp.focus(), 20);
+    }
+
+    function closeCommandPalette() {
+      const modal = document.getElementById('cmd-palette-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function renderCommandPaletteItems(query) {
+      const q = (query || '').trim().toLowerCase();
+      const listEl = document.getElementById('cmd-palette-list');
+      if (!listEl) return;
+      const filtered = COMMAND_ITEMS.filter(item => !q || item.label.toLowerCase().includes(q) || item.group.toLowerCase().includes(q));
+      listEl.innerHTML = filtered.map(item => `
+        <button data-tab-target="${item.id}" onclick="switchTab(this.dataset.tabTarget); closeCommandPalette();" class="w-full px-3 py-2.5 rounded-xl hover:bg-emerald-50 text-left flex items-center justify-between transition">
+          <span class="flex items-center gap-2.5 text-xs font-semibold text-stone-800">
+            <i class="fa-solid ${item.icon} text-emerald-600 w-4 text-center"></i>
+            <span>${escapeHtml(item.label)}</span>
+          </span>
+          <span class="text-[10px] font-medium text-stone-400">${escapeHtml(item.group)}</span>
+        </button>
+      `).join('');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCommandPalette();
+      } else if (e.key === 'Escape') {
+        closeCommandPalette();
+      }
+    });
 
     // Initialize with Auth Check
     checkAuth();

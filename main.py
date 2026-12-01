@@ -220,7 +220,8 @@ app.add_middleware(
     allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-ManyChat-Secret", "X-Webhook-Secret"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-ManyChat-Secret", "X-Webhook-Secret", "X-Gerege-Web-Sid"],
+    expose_headers=["X-Gerege-Web-Sid", "X-Request-ID"],
 )
 
 # Phase 45 (F-44-B): no fallback. An unset variable is now an empty string, which
@@ -245,7 +246,6 @@ _WEBHOOK_DEDUP_TTL_SECONDS = 14 * 24 * 60 * 60
 # -------------------------------------------------------------
 async def send_meta_message(recipient_id: str, text: str, page_token: Optional[str] = None):
     """Facebook Messenger / Instagram Direct руу тухайн хуудасны токеноор хариу илгээх"""
-    load_dotenv(override=True)
     token = page_token or os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
     if not token or not text:
         logger.warning(f"send_meta_message skipped: token_exists={bool(token)}, text_len={len(text)}")
@@ -1582,16 +1582,17 @@ async def get_session_messages(sender_id: str, request: Request, page_id: Option
 
 
 @app.post("/api/sessions/{sender_id}/takeover")
-async def toggle_human_takeover(sender_id: str, payload: Dict[str, bool], request: Request, page_id: Optional[str] = Query(None)):
+async def toggle_human_takeover(sender_id: str, payload: Dict[str, Any], request: Request, page_id: Optional[str] = Query(None)):
     """
     E-01: the tenant is resolved from the auth context and must own the session row.
     Previously ownership was read from the OLDEST message, so a sender who first talked to
     tenant A let tenant A flip takeover on tenant B's live conversation. A session that
     does not exist for the caller's tenant is 404, never a silent cross-tenant write.
     """
+    req_pid = page_id or (payload.get("page_id") if isinstance(payload, dict) else None)
     target_page = await core_security.enforce_tenant_scope(
         request,
-        requested_page_id=page_id,
+        requested_page_id=req_pid,
         require_auth=True,
         allow_admin_all=False,
         permission="sessions:write",
@@ -1605,6 +1606,8 @@ async def toggle_human_takeover(sender_id: str, payload: Dict[str, bool], reques
         raise HTTPException(status_code=404, detail="Сесс олдсонгүй! (Session not found in this tenant)")
 
     takeover = payload.get("takeover", False)
+    if not isinstance(takeover, bool):
+        raise HTTPException(status_code=422, detail="takeover утга boolean (true/false) байх ёстой")
     database.set_human_takeover(sender_id, takeover, page_id=target_page)
     database.record_audit_log(
         "session.takeover.changed",
@@ -1730,6 +1733,20 @@ async def update_lead(lead_id: int, payload: Dict[str, Any], request: Request):
                 "message": "Төлөв хоосон байж болохгүй. Одоогийн төлөв өөрчлөгдсөнгүй.",
             },
             status_code=400,
+        )
+    _CANONICAL_LEAD_STATUSES = {
+        "шинэ", "new", "verified", "баримт шалгагдсан", "баримт баталгаажсан",
+        "contacted", "холбогдсон", "closed", "хаагдсан", "in_progress",
+        "pending", "paid", "cancelled", "цуцлагдсан",
+    }
+    is_valid_custom_slug = (
+        len(status) <= 40
+        and not any("A" <= ch <= "Z" for ch in status)
+    )
+    if status.lower() not in _CANONICAL_LEAD_STATUSES and not is_valid_custom_slug:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Зөвшөөрөгдөөгүй төлөв байна: {status}",
         )
     notes = None if payload.get("notes") is None else _payload_text(payload, "notes")
     database.update_lead_status(lead_id, status, notes)
@@ -2174,7 +2191,6 @@ async def health_check():
     Use `/api/live` for container liveness and `/api/ready` for readiness. This endpoint is
     for a human or a low-frequency dashboard, not a probe.
     """
-    load_dotenv(override=True)
     # Phase 36: counts come from `COUNT(*)`, not from materialising rows.
     #
     # The previous implementation called get_all_registrations() and

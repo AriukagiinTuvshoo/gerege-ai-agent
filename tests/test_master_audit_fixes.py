@@ -157,17 +157,123 @@ def test_v2_db_field_encryption_at_rest():
     os.environ["DB_FIELD_ENCRYPTION_KEY"] = "test-strong-encryption-key-2026"
     try:
         database.update_page_qpay_settings(pid, "user1", "super_secret_pw", "INV_CODE", 1)
+        database.update_page_telegram_settings(pid, "12345:TG_BOT_SECRET", "998877")
+        database.update_page_gemini_key(pid, "AIza_TENANT_GEMINI_SECRET", 50000)
+        database.save_page(page_id=pid, name="Encrypt Test", page_access_token="EAA_META_PAGE_SECRET")
+
         conn = database.get_connection()
-        raw_pw = conn.execute("SELECT qpay_password FROM pages WHERE page_id = ?", (pid,)).fetchone()[0]
+        row = conn.execute(
+            "SELECT qpay_password, telegram_bot_token, gemini_api_key, page_access_token FROM pages WHERE page_id = ?",
+            (pid,),
+        ).fetchone()
         conn.close()
-        assert raw_pw.startswith("enc:v1:"), f"Expected encrypted value, got {raw_pw!r}"
+        for idx, col in enumerate(("qpay_password", "telegram_bot_token", "gemini_api_key", "page_access_token")):
+            assert str(row[idx]).startswith("enc:v1:"), f"Expected {col} encrypted, got {row[idx]!r}"
+
         hydrated = database.get_page(pid)
         assert hydrated["qpay_password"] == "super_secret_pw"
+        assert hydrated["telegram_bot_token"] == "12345:TG_BOT_SECRET"
+        assert hydrated["gemini_api_key"] == "AIza_TENANT_GEMINI_SECRET"
+        assert hydrated["page_access_token"] == "EAA_META_PAGE_SECRET"
+
+        all_pages = [p for p in database.get_all_pages(mask_secrets=False) if p["page_id"] == pid]
+        assert len(all_pages) == 1
+        assert all_pages[0]["gemini_api_key"] == "AIza_TENANT_GEMINI_SECRET"
+        assert all_pages[0]["page_access_token"] == "EAA_META_PAGE_SECRET"
+
+        masked_pages = [p for p in database.get_all_pages(mask_secrets=True) if p["page_id"] == pid]
+        assert len(masked_pages) == 1
+        assert "gemini_api_key" not in masked_pages[0]
+        assert not str(masked_pages[0].get("gemini_api_key_masked", "")).startswith("enc:")
     finally:
         if old_key is None:
             os.environ.pop("DB_FIELD_ENCRYPTION_KEY", None)
         else:
             os.environ["DB_FIELD_ENCRYPTION_KEY"] = old_key
+
+
+def test_v3_field_crypto_fail_closed_in_prod_without_key(monkeypatch):
+    from core import field_crypto
+    import pytest
+
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("DB_FIELD_ENCRYPTION_KEY", raising=False)
+    monkeypatch.delenv("APP_SECRET_KEY", raising=False)
+    monkeypatch.delenv("SESSION_SECRET", raising=False)
+    with pytest.raises(RuntimeError):
+        field_crypto.encrypt_secret("secret_val", force=True)
+
+
+def test_v3_takeover_accepts_page_id_and_widget_cors():
+    database.init_db()
+    pid = f"audit_to_{uuid.uuid4().hex[:6]}"
+    sid = f"web_{uuid.uuid4().hex[:6]}"
+    database.save_page(page_id=pid, name="Takeover V3")
+    database.set_client_credentials(page_id=pid, username=f"u_{pid}", password="Password123!")
+    database.log_message(sender_id=sid, channel="web", sender_type="user", content="hi", page_id=pid)
+
+    login = client.post("/api/auth/login", json={"type": "client", "identifier": f"u_{pid}", "password": "Password123!"})
+    assert login.status_code == 200
+    tok = login.json()["token"]
+
+    # Both query param and body with page_id must succeed (no 422 bool_parsing regression)
+    r1 = client.post(
+        f"/api/sessions/{sid}/takeover?page_id={pid}",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={"takeover": True, "page_id": pid},
+    )
+    assert r1.status_code == 200, r1.text
+    assert r1.json()["is_human_takeover"] is True
+
+    # Invalid non-bool takeover must return 422
+    r_bad = client.post(
+        f"/api/sessions/{sid}/takeover?page_id={pid}",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={"takeover": "not_a_bool"},
+    )
+    assert r_bad.status_code == 422
+
+    # Widget cross-origin preflight must allow X-Gerege-Web-Sid
+    origins = core_security.resolve_allowed_origins()
+    if origins:
+        preflight = client.options(
+            "/api/chat",
+            headers={
+                "Origin": origins[0],
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type,x-gerege-web-sid",
+            },
+        )
+        assert preflight.status_code == 200, preflight.text
+        allow_hdrs = preflight.headers.get("access-control-allow-headers", "").lower()
+        assert "x-gerege-web-sid" in allow_hdrs
+
+
+def test_v3_lead_status_rejects_bogus_uppercase_code():
+    database.init_db()
+    pid = f"audit_ld_{uuid.uuid4().hex[:6]}"
+    database.save_page(page_id=pid, name="Lead Allowlist V3")
+    database.set_client_credentials(page_id=pid, username=f"u_{pid}", password="Password123!")
+    lead_id = database.save_registration("Test", "99112233", "svc", "web", page_id=pid)
+
+    tok = client.post(
+        "/api/auth/login",
+        json={"type": "client", "identifier": f"u_{pid}", "password": "Password123!"},
+    ).json()["token"]
+
+    bad = client.post(
+        f"/api/leads/{lead_id}/status",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={"status": "INVALID_STATUS_XYZ"},
+    )
+    assert bad.status_code == 422
+
+    ok = client.post(
+        f"/api/leads/{lead_id}/status",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={"status": "verified"},
+    )
+    assert ok.status_code == 200
 
 
 if __name__ == "__main__":

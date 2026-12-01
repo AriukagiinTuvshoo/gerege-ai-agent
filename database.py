@@ -1066,6 +1066,8 @@ def update_page_google_sheets(page_id: str, sheets_url: str) -> bool:
 
 def update_page_gemini_key(page_id: str, gemini_key: str, monthly_limit: Optional[int] = None) -> bool:
     """Харилцагчийн хувийн Gemini API түлхүүр болон лимитийг шинэчлэх"""
+    from core.field_crypto import encrypt_secret
+    stored_key = encrypt_secret(gemini_key.strip())
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -1074,13 +1076,13 @@ def update_page_gemini_key(page_id: str, gemini_key: str, monthly_limit: Optiona
                 UPDATE pages 
                 SET gemini_api_key = ?, monthly_token_limit = ?
                 WHERE page_id = ?
-            """, (gemini_key.strip(), monthly_limit, page_id))
+            """, (stored_key, monthly_limit, page_id))
         else:
             cursor.execute("""
                 UPDATE pages 
                 SET gemini_api_key = ?
                 WHERE page_id = ?
-            """, (gemini_key.strip(), page_id))
+            """, (stored_key, page_id))
         # Phase 55 (F-55-1): released in a `finally`, and `rowcount` read before the close - see
         # the same note on `update_page_google_sheets`. This writer holds a tenant's own API key,
         # so a lock leaked here would stall every other write behind it.
@@ -1169,6 +1171,13 @@ def get_all_pages(mask_secrets: bool = True, include_magic_token: bool = False) 
     result = []
     for r in rows:
         d = dict(r)
+        try:
+            from core.field_crypto import decrypt_secret
+            for _sec_col in ("qpay_password", "telegram_bot_token", "gemini_api_key", "page_access_token"):
+                if d.get(_sec_col):
+                    d[_sec_col] = decrypt_secret(d[_sec_col])
+        except Exception:
+            pass
         d["has_custom_gemini_key"] = bool(d.get("gemini_api_key"))
         d["has_password"] = bool(d.get("client_password_hash"))
         if mask_secrets:
@@ -1262,6 +1271,11 @@ def save_page(
         gemini_api_key = ""
     if "•" in (verify_token or "") or "****" in (verify_token or ""):
         verify_token = ""
+    from core.field_crypto import encrypt_secret
+    if page_access_token:
+        page_access_token = encrypt_secret(page_access_token)
+    if gemini_api_key:
+        gemini_api_key = encrypt_secret(gemini_api_key)
     conn = get_connection()
     cursor = conn.cursor()
     magic = secrets.token_urlsafe(24)

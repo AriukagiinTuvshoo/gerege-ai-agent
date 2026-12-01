@@ -17,12 +17,20 @@ ENC_PREFIX = "enc:v1:"
 
 
 def _get_fernet() -> Fernet:
+    env = (os.getenv("ENVIRONMENT") or os.getenv("ENV") or os.getenv("APP_ENV") or "").strip().lower()
+    is_prod = env in ("prod", "production")
     raw = (
         os.getenv("DB_FIELD_ENCRYPTION_KEY")
         or os.getenv("APP_SECRET_KEY")
         or os.getenv("SESSION_SECRET")
-        or "gerege-local-dev-field-key-v1"
+        or ""
     ).strip()
+    if not raw:
+        if is_prod:
+            raise RuntimeError(
+                "DB_FIELD_ENCRYPTION_KEY (or APP_SECRET_KEY / SESSION_SECRET) is required in production (fail-closed)"
+            )
+        raw = "gerege-local-dev-field-key-v1"
     digest = hashlib.sha256(raw.encode("utf-8")).digest()
     fernet_key = base64.urlsafe_b64encode(digest)
     return Fernet(fernet_key)
