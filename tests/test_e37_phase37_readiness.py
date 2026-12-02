@@ -12,9 +12,9 @@ asserted that a *string was present* rather than that a *behaviour was correct*:
                   NOT have failed to start, so this was a latent ambiguity, not an
                   outage. The test below is kept because which duplicate wins is
                   unspecified and a future Caddy may reject it.
-  F-37-2 (MEDIUM) The access log recorded full request URIs while the app accepts session
-                  tokens via `?token=` query parameters (main.py), so live session tokens
-                  would have been written to container logs.
+  F-37-2 (MEDIUM) The access log recorded full request URIs while development mode may
+                  accept `?token=`. Production now rejects query-string tokens by default;
+                  Caddy redaction remains defense in depth for any accepted request.
   F-37-3 (LOW)    The `header` block claimed `defer` kept application values authoritative;
                   `defer` was not set, and a bare `field value` overwrites.
   F-37-4 (HIGH)   The worker healthcheck polled `/tmp/worker_heartbeat`, a file nothing
@@ -135,17 +135,15 @@ class TestCaddyForwardedHeaders:
 class TestCaddyLogRedaction:
     """Session tokens must not reach the access log."""
 
-    def test_app_still_accepts_tokens_in_query_strings(self):
-        """Guard the reason this matters.
+    def test_production_rejects_query_string_tokens_by_default(self, monkeypatch):
+        """Query tokens leak through URLs; production must require explicit opt-in."""
+        monkeypatch.setenv("ENV", "production")
+        monkeypatch.delenv("ALLOW_QUERY_TOKEN", raising=False)
+        monkeypatch.delenv("DISALLOW_QUERY_TOKEN", raising=False)
 
-        If the application ever stops accepting query-string tokens, the redaction below
-        becomes belt-and-braces rather than load-bearing — and this test will say so.
-        """
-        source = _read("main.py")
-        assert 'request.query_params.get("token")' in source, (
-            "the app no longer reads tokens from the query string; the Caddyfile "
-            "redaction comment is now stale"
-        )
+        from core.security import is_query_token_allowed
+
+        assert is_query_token_allowed() is False
 
     def test_log_filter_redacts_every_query_token_key(self):
         body = _caddyfile_excluding_comments()
