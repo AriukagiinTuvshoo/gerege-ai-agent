@@ -42,8 +42,8 @@
         <span class="text-[10px] text-slate-400 block">Өнөөдөр</span>
         <span class="text-xs font-bold text-emerald-400 mono" id="today-scanned-count">0 ачаа</span>
       </div>
-      <a href="/dashboard" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
-        <i class="fa-solid fa-house text-xs"></i>
+      <a href="/dashboard" class="w-11 h-11 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+        <i class="fa-solid fa-house text-sm"></i>
       </a>
     </div>
   </header>
@@ -59,12 +59,12 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           Камер идэвхтэй (Баркод / QR)
         </span>
-        <div class="flex items-center gap-1.5">
-          <button onclick="toggleTorch()" id="btn-torch" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium flex items-center gap-1">
+        <div class="flex items-center gap-2">
+          <button onclick="toggleTorch()" id="btn-torch" class="min-h-[44px] px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5">
             <i class="fa-solid fa-bolt"></i>
             <span>Гэрэл</span>
           </button>
-          <button onclick="switchCamera()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium flex items-center gap-1">
+          <button onclick="switchCamera()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center justify-center">
             <i class="fa-solid fa-camera-rotate"></i>
           </button>
         </div>
@@ -86,11 +86,11 @@
 
     <!-- MANUAL / LASER GUN INPUT BAR -->
     <div class="bg-slate-900/70 rounded-2xl p-2.5 border border-slate-800 flex items-center gap-2">
-      <div class="relative flex-1">
+      <div class="relative flex-1 min-w-0">
         <i class="fa-solid fa-barcode absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-        <input type="text" id="manual-code-input" placeholder="Код гараар шивэх эсвэл лазер буу..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 font-mono font-semibold focus:outline-none focus:border-amber-500 uppercase">
+        <input type="text" id="manual-code-input" placeholder="Баркод бичих..." class="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-400 font-mono font-semibold focus:outline-none focus:border-amber-500 uppercase">
       </div>
-      <button onclick="submitManualCode()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition flex items-center gap-1">
+      <button onclick="submitManualCode()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition flex items-center gap-1 shrink-0">
         <span>Уншуулах</span>
         <i class="fa-solid fa-arrow-right text-[10px]"></i>
       </button>

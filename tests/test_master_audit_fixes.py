@@ -276,6 +276,23 @@ def test_v3_lead_status_rejects_bogus_uppercase_code():
     assert ok.status_code == 200
 
 
+def test_v5_vercel_serverless_hmac_session_survives_fresh_instance(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("SESSION_SECRET", "vercel-shared-test-secret-2026")
+    tok = database.create_session(role="admin", page_id=None)
+    assert tok.startswith("gsv1.")
+    # Simulate another Lambda instance where sessions table doesn't have the row
+    conn = database.get_connection()
+    conn.execute("DELETE FROM sessions WHERE session_token = ?", (tok,))
+    conn.commit()
+    conn.close()
+    resolved = database.get_session(tok)
+    assert resolved is not None and resolved["role"] == "admin"
+    # Tampered signature must be rejected
+    assert database.get_session(tok[:-4] + "0000") is None
+
+
 if __name__ == "__main__":
     test_p0_2_no_broken_script_comment_in_templates()
     print("[PASS] test_p0_2_no_broken_script_comment_in_templates")

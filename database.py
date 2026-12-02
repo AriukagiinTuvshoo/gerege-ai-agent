@@ -228,10 +228,66 @@ def init_db():
         conn.close()
 
 # ----------------- AUTHENTICATION & RBAC SESSIONS -----------------
+def _is_vercel_ephemeral_sqlite() -> bool:
+    return bool(os.getenv("VERCEL")) and not bool(os.getenv("DATABASE_URL", "").strip())
+
+
+def _serverless_session_secret() -> bytes:
+    raw = (
+        os.getenv("SESSION_SECRET")
+        or os.getenv("APP_SECRET_KEY")
+        or os.getenv("GEMINI_API_KEY")
+        or "gerege-vercel-ephemeral-v1"
+    ).strip()
+    return raw.encode("utf-8")
+
+
+def _mint_serverless_token(role: str, page_id: Optional[str], exp_ts: int) -> str:
+    import base64
+    import hmac as _hmac
+    body = json.dumps({"r": role, "p": page_id, "e": exp_ts, "n": secrets.token_hex(6)}, separators=(",", ":")).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(body).decode("ascii").rstrip("=")
+    sig = _hmac.new(_serverless_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    return f"gsv1.{b64}.{sig}"
+
+
+def _verify_serverless_token(token: str) -> Optional[Dict[str, Any]]:
+    import base64
+    import hmac as _hmac
+    import time as _time
+    if not token or not token.startswith("gsv1."):
+        return None
+    parts = token.split(".")
+    if len(parts) != 3:
+        return None
+    _, b64, sig = parts
+    expected = _hmac.new(_serverless_session_secret(), b64.encode("ascii"), hashlib.sha256).hexdigest()[:32]
+    if not _hmac.compare_digest(sig, expected):
+        return None
+    try:
+        padded = b64 + "=" * (-len(b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if int(data.get("e", 0)) < int(_time.time()):
+            return None
+        return {
+            "session_token": token,
+            "role": data.get("r", "client"),
+            "page_id": data.get("p"),
+            "revoked": 0,
+        }
+    except Exception:
+        return None
+
+
 def create_session(role: str, page_id: Optional[str] = None, hours: int = 72, ip_address: Optional[str] = None) -> str:
     """Шинэ нэвтрэлтийн сесс үүсгэх"""
-    token = secrets.token_urlsafe(32)
     expires_at = datetime.utcnow() + timedelta(hours=hours)
+    if _is_vercel_ephemeral_sqlite():
+        import calendar
+        exp_ts = int(calendar.timegm(expires_at.timetuple()))
+        token = _mint_serverless_token(role, page_id, exp_ts)
+    else:
+        token = secrets.token_urlsafe(32)
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -262,8 +318,6 @@ def get_session(token: str) -> Optional[Dict[str, Any]]:
             SELECT session_token, role, page_id, revoked, created_at, expires_at
             FROM sessions
             WHERE session_token = ?
-              AND COALESCE(revoked, 0) = 0
-              AND datetime(expires_at) > datetime('now')
         """, (token,))
         row = cursor.fetchone()
         # Phase 55 (F-55-1): released in a `finally`. A reader that raised leaked its
@@ -271,7 +325,17 @@ def get_session(token: str) -> Optional[Dict[str, Any]]:
         # blocks a WAL checkpoint under SQLite. See the note on `log_message`.
     finally:
         conn.close()
-    return dict(row) if row else None
+    if row:
+        d = dict(row)
+        if int(d.get("revoked") or 0) != 0:
+            return None
+        exp = str(d.get("expires_at") or "")
+        if exp and exp <= datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S"):
+            return None
+        return d
+    if _is_vercel_ephemeral_sqlite() and token.startswith("gsv1."):
+        return _verify_serverless_token(token)
+    return None
 
 def revoke_session(token: str) -> bool:
     """Сессийг хүчингүй болгох (Revocation audit trail хадгална)"""
