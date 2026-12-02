@@ -4,7 +4,15 @@
       "src": "api/index.py",
       "use": "@vercel/python",
       "config": {
-        "includeFiles": ["migrations/**", "alembic.ini"]
+        "includeFiles": [
+          "migrations/**",
+          "alembic.ini",
+          "dashboard.html",
+          "widget.js",
+          "knowledge.json",
+          "templates/**",
+          "static/**"
+        ]
       }
     }
   ],

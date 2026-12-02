@@ -105,6 +105,9 @@ if os.getenv("VERCEL"):
         os.chmod(tmp_db, 0o600)
     except OSError:
         pass
+    if not os.getenv("DATABASE_URL"):
+        os.environ["DB_PATH"] = tmp_db
+        os.environ["DATABASE_PATH"] = tmp_db
     import database
     database.DB_PATH = tmp_db
     database.init_db()

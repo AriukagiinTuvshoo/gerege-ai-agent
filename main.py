@@ -202,8 +202,14 @@ async def telemetry_and_error_tracking_middleware(request: Request, call_next):
             },
         )
 
-os.makedirs("static/qrcodes", exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+_static_dir = "static"
+try:
+    os.makedirs(os.path.join(_static_dir, "qrcodes"), exist_ok=True)
+except OSError:
+    import tempfile as _tf
+    _static_dir = os.path.join(_tf.gettempdir(), "gerege_static")
+    os.makedirs(os.path.join(_static_dir, "qrcodes"), exist_ok=True)
+app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
 # SEC-01 (B-02): explicit origin allowlist. `allow_origins=["*"]` combined with
 # `allow_credentials=True` makes Starlette reflect the caller's Origin, which lets any
