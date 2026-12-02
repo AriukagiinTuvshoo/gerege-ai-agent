@@ -1661,7 +1661,7 @@
                 </div>
                 <i class="fa-solid fa-wifi text-stone-500 rotate-90 text-sm"></i>
               </div>
-              <span id="social-card-bank-name" class="text-xs font-extrabold tracking-widest text-stone-200 uppercase">ГОЛОМТ БАНК</span>
+              <span id="social-card-bank-name" class="text-xs font-extrabold tracking-widest text-stone-200 uppercase">БАНКНЫ НЭР</span>
             </div>
 
             <div class="space-y-1 mb-6">
@@ -1674,7 +1674,7 @@
             <div class="flex justify-between items-end pt-4 border-t border-white/[0.08]">
               <div>
                 <span class="text-[9px] text-stone-400 uppercase block">Хүлээн авагч</span>
-                <span id="social-card-name" class="text-xs font-bold text-stone-200">TUVSHINTULGA</span>
+                <span id="social-card-name" class="text-xs font-bold text-stone-200">БАЙГУУЛЛАГЫН НЭР</span>
               </div>
               <div class="text-right">
                 <span class="text-[9px] text-stone-400 uppercase block">Гүйлгээний утга</span>
@@ -1990,7 +1990,7 @@
         <div class="p-5 rounded-2xl bg-white/[0.02] border border-stone-200/60 space-y-3">
           <div class="flex justify-between items-center text-xs">
             <span class="font-bold text-stone-300">Сарын хэрэглээ:</span>
-            <span id="client-token-counter" class="font-mono font-bold text-stone-200 text-sm">0 / 100,000 нэгж</span>
+            <span id="client-token-counter" class="font-mono font-bold text-stone-800 text-sm">0 / 100,000 нэгж</span>
           </div>
           <div class="w-full h-3 rounded-full bg-zinc-900 overflow-hidden p-0.5 border border-stone-200/60">
             <div id="client-token-progress" class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width: 5%"></div>
@@ -2284,7 +2284,7 @@
       <!-- 1. ХОЛБОГДСОН БҮХ ХҮСНЭГТҮҮДИЙН ЖАГСААЛТ -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-stone-200 flex items-center gap-2">
+          <span class="text-xs font-bold text-stone-800 flex items-center gap-2">
             <i class="fa-solid fa-layer-group text-emerald-400 text-xs"></i>
             <span>Холбогдсон хүснэгтүүд (<span id="sheets-total-count">0</span>):</span>
           </span>
@@ -2303,7 +2303,7 @@
 
       <!-- 2. ШИНЭ GOOGLE SHEET ХОЛБООС НЭМЭХ -->
       <form onsubmit="handleAddGoogleSheetItem(event)" class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-3 text-xs">
-        <div class="font-bold text-stone-200 flex items-center justify-between">
+        <div class="font-bold text-stone-800 flex items-center justify-between">
           <span class="flex items-center gap-2">
             <i class="fa-brands fa-google-drive text-emerald-400"></i>
             <span>Google Sheet холбоос нэмэх (хэдэн ч хүснэгт нэмж болно):</span>
@@ -2324,7 +2324,7 @@
       <!-- 3. EXCEL (.XLSX / .CSV) ФАЙЛ ОРУУЛАХ (БҮХ SHEET/TAB-ИЙГ АВТОМАТААР УНШИНА) -->
       <div class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-3 text-xs">
         <div class="flex items-center justify-between">
-          <span class="font-bold text-stone-200 flex items-center gap-2">
+          <span class="font-bold text-stone-800 flex items-center gap-2">
             <i class="fa-solid fa-file-excel text-emerald-400"></i>
             <span>Компьютероос Excel (.xlsx, .csv) файл оруулах:</span>
           </span>
@@ -2625,7 +2625,7 @@
       <!-- 2. SUPER ADMIN LOGIN VIEW -->
       <div id="view-login-admin" class="space-y-6 hidden">
         <div class="text-center space-y-2">
-          <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 border border-white/[0.1] flex items-center justify-center text-stone-200 text-xl shadow-sm">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center text-xl shadow-sm">
             <i class="fa-solid fa-shield-halved"></i>
           </div>
           <h2 class="text-xl font-extrabold text-stone-900 tracking-tight">Ерөнхий удирдлага</h2>
@@ -3263,10 +3263,10 @@
           showToast(`🎉 Төлбөр 1 секундэд амжилттай баталгаажлаа! И-Баримт: ${data.ebarimt?.lottery || ''}`);
           loadFintechData();
         } else {
-          alert(data.message || 'Алдаа гарлаа');
+          showToast(data.message || 'Алдаа гарлаа', 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       }
     }
 
@@ -3286,7 +3286,7 @@
       const desc = descInput.value.trim() || 'Үйлчилгээний төлбөр';
 
       if (amount <= 0) {
-        alert('Төлөх дүнгээ оруулна уу');
+        showToast('Төлөх дүнгээ оруулна уу', 'error');
         return;
       }
 
@@ -3311,7 +3311,7 @@
         // alert rather than a toast, and it reads whichever key the server used: `detail` for this
         // endpoint's HTTPExceptions, `error`/`message` for a JSON body.
         if (!res.ok || inv.success === false) {
-          alert(inv.detail || inv.error || inv.message || 'Нэхэмжлэх үүсгэсэнгүй.');
+          showToast(inv.detail || inv.error || inv.message || 'Нэхэмжлэх үүсгэсэнгүй.', 'error');
           return;
         }
         closeCreateInvoiceModal();
@@ -3321,7 +3321,7 @@
           window.open(inv.pay_url, '_blank');
         }
       } catch (e) {
-        alert('Алдаа гарлаа: ' + e);
+        showToast('Алдаа гарлаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<span>Нэхэмжлэх үүсгэх</span> <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>`;
@@ -3387,10 +3387,10 @@
           showToast('QPay & И-Баримт тохиргоо амжилттай хадгалагдлаа!');
           loadPages();
         } else {
-          alert('Хадгалахад алдаа гарлаа');
+          showToast('Хадгалахад алдаа гарлаа', 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Хадгалах';
@@ -3480,10 +3480,10 @@
           showToast(`Ачаа ${trackingCode} амжилттай олгогдлоо!`);
           loadCargoData();
         } else {
-          alert('Алдаа гарлаа');
+          showToast('Алдаа гарлаа', 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       }
     }
 
@@ -3497,7 +3497,7 @@
     async function submitCargoManifest() {
       const fileInput = document.getElementById('cargo-manifest-file');
       if (!fileInput.files || fileInput.files.length === 0) {
-        alert('Excel файл сонгоно уу');
+        showToast('Excel файл сонгоно уу', 'error');
         return;
       }
 
@@ -3522,10 +3522,10 @@
           showToast(data.message || 'Ачаанууд амжилттай импортлогдлоо!');
           loadCargoData();
         } else {
-          alert(data.message || 'Импортлоход алдаа гарлаа');
+          showToast(data.message || 'Импортлоход алдаа гарлаа', 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Импортлох';
@@ -3658,10 +3658,10 @@
         if (data.success) {
           showToast('✅ ' + (data.message || 'Тайлан Telegram руу амжилттай илгээгдлээ!'));
         } else {
-          alert('⚠️ Илгээх боломжгүй: ' + (data.message || 'Telegram тохиргоогоо шалгана уу'));
+          showToast('⚠️ Илгээх боломжгүй: ' + (data.message || 'Telegram тохиргоогоо шалгана уу'), 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-paper-plane text-xs"></i> <span>Яг одоо тайлан илгээх</span>`;
@@ -3709,10 +3709,10 @@
           showToast(data.message || 'Тохиргоо амжилттай хадгалагдлаа!');
           loadExecutiveData();
         } else {
-          alert('Алдаа: ' + (data.message || 'Тохиргоо хадгалагдсангүй'));
+          showToast('Алдаа: ' + (data.message || 'Тохиргоо хадгалагдсангүй'), 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Хадгалах';
@@ -4210,7 +4210,7 @@
     }
 
     function viewLeadNotes(notes) {
-      alert("Тэмдэглэл:\n\n" + (notes || "Хоосон байна."));
+      showToast("Тэмдэглэл:\n\n" + (notes || "Хоосон байна."), 'error');
     }
 
     // ==================== UNIFIED INBOX ====================
@@ -4696,7 +4696,7 @@
         showToast('Супер Админаар амжилттай нэвтэрлээ!');
         checkAuth();
       } else {
-        alert(data.error || 'Нэвтрэхэд алдаа гарлаа');
+        showToast(data.error || 'Нэвтрэхэд алдаа гарлаа', 'error');
       }
     }
 
@@ -4718,7 +4718,7 @@
         showToast('Харилцагчаар амжилттай нэвтэрлээ!');
         checkAuth();
       } else {
-        alert(data.error || 'Нэвтрэхэд алдаа гарлаа');
+        showToast(data.error || 'Нэвтрэхэд алдаа гарлаа', 'error');
       }
     }
 
@@ -4930,7 +4930,7 @@
       const title = titleInput.value.trim();
 
       if (!url) {
-        alert('Google Sheet-ийн холбоосыг оруулна уу.');
+        showToast('Google Sheet-ийн холбоосыг оруулна уу.', 'error');
         return;
       }
 
@@ -4950,11 +4950,11 @@
           titleInput.value = '';
           await loadPageSheets();
         } else {
-          alert('Алдаа: ' + (data.error || 'Хүснэгтийг уншиж чадсангүй'));
+          showToast('Алдаа: ' + (data.error || 'Хүснэгтийг уншиж чадсангүй'), 'error');
         }
       } catch (err) {
         console.error(err);
-        alert('Сервертэй холбогдоход алдаа гарлаа: ' + err.message);
+        showToast('Сервертэй холбогдоход алдаа гарлаа: ' + err.message, 'error');
       } finally {
         addBtn.disabled = false;
         addBtn.innerHTML = `<i class="fa-solid fa-plus text-[10px]"></i> <span>Нэмэх</span>`;
@@ -4983,11 +4983,11 @@
           showToast(`Excel файлаас нийт ${data.added_count} хуудас (Sheet) амжилттай нэмэгдлээ!`);
           await loadPageSheets();
         } else {
-          alert('Алдаа: ' + (data.error || 'Excel файлыг уншиж чадсангүй'));
+          showToast('Алдаа: ' + (data.error || 'Excel файлыг уншиж чадсангүй'), 'error');
         }
       } catch (err) {
         console.error(err);
-        alert('Сервертэй холбогдоход алдаа гарлаа: ' + err.message);
+        showToast('Сервертэй холбогдоход алдаа гарлаа: ' + err.message, 'error');
       } finally {
         label.innerText = originalText;
         e.target.value = '';
@@ -5081,7 +5081,7 @@
       const pageId = (currentUser && currentUser.role === 'client') ? currentUser.page_id : activePageId;
       const url = document.getElementById('sheets-url-input').value.trim();
       if (!url) {
-        alert('Шалгах Google Sheet-ийн холбоосыг оруулна уу.');
+        showToast('Шалгах Google Sheet-ийн холбоосыг оруулна уу.', 'error');
         return;
       }
       
@@ -5149,7 +5149,7 @@
       const limit = document.getElementById('access-modal-token-limit').value.trim();
 
       if (!username) {
-        alert('Хэрэглэгчийн нэр оруулна уу');
+        showToast('Хэрэглэгчийн нэр оруулна уу', 'error');
         return;
       }
 
@@ -5161,7 +5161,7 @@
         });
         const credData = await credRes.json();
         if (!credRes.ok || credData.error) {
-          alert('Алдаа: ' + (credData.error || 'Хадгалж чадсангүй'));
+          showToast('Алдаа: ' + (credData.error || 'Хадгалж чадсангүй'), 'error');
           return;
         }
 
@@ -5197,7 +5197,7 @@
         await loadPages();
       } catch (err) {
         console.error(err);
-        alert('Сервертэй холбогдоход алдаа гарлаа: ' + err.message);
+        showToast('Сервертэй холбогдоход алдаа гарлаа: ' + err.message, 'error');
       }
     }
 
@@ -5234,7 +5234,7 @@
     async function saveClientCustomGeminiKey() {
       const key = document.getElementById('client-custom-gemini-key').value.trim();
       if (!key) {
-        alert('Gemini API түлхүүрээ оруулна уу.');
+        showToast('Gemini API түлхүүрээ оруулна уу.', 'error');
         return;
       }
 
@@ -5249,7 +5249,7 @@
         document.getElementById('client-custom-gemini-key').value = '';
         loadClientApiQuota();
       } else {
-        alert(data.error || 'Хадгалахад алдаа гарлаа');
+        showToast(data.error || 'Хадгалахад алдаа гарлаа', 'error');
       }
     }
 
@@ -5346,7 +5346,7 @@
       const channel = document.getElementById('broadcast-channel').value;
 
       if (!title || !message) {
-        alert('Кампэйны гарчиг болон зурвасын эх бичвэрийг заавал бөглөнө үү!');
+        showToast('Кампэйны гарчиг болон зурвасын эх бичвэрийг заавал бөглөнө үү!', 'error');
         return;
       }
 
@@ -5376,10 +5376,10 @@
           document.getElementById('broadcast-message').value = '';
           loadMarketingData();
         } else {
-          alert('Алдаа: ' + (data.message || 'Илгээхэд алдаа гарлаа'));
+          showToast('Алдаа: ' + (data.message || 'Илгээхэд алдаа гарлаа'), 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-paper-plane text-xs"></i> <span>Broadcast Зурвасыг Илгээх</span>`;
@@ -5406,7 +5406,7 @@
       }
 
       if (!template) {
-        alert('Зурвасын загвар хоосон байж болохгүй!');
+        showToast('Зурвасын загвар хоосон байж болохгүй!', 'error');
         return;
       }
 
@@ -5428,10 +5428,10 @@
           showToast('✅ Дүрэм амжилттай шинэчлэгдлээ!');
           loadMarketingData();
         } else {
-          alert('Алдаа: ' + (data.message || 'Хадгалж чадсангүй'));
+          showToast('Алдаа: ' + (data.message || 'Хадгалж чадсангүй'), 'error');
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       }
     }
 
@@ -5449,7 +5449,7 @@
           loadMarketingData();
         }
       } catch (e) {
-        alert('Холболтын алдаа: ' + e);
+        showToast('Холболтын алдаа: ' + e, 'error');
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-rotate text-rose-600 text-xs"></i> <span>Сэргээлт шалгах</span>`;
@@ -5600,7 +5600,7 @@
       const notes = document.getElementById('appt-input-notes').value.trim();
 
       if (!name || !phone || !service || !date || !time) {
-        alert('Бүх одтой (*) талбаруудыг бүрэн бөглөнө үү.');
+        showToast('Бүх одтой (*) талбаруудыг бүрэн бөглөнө үү.', 'error');
         return;
       }
 
@@ -5634,10 +5634,10 @@
           document.getElementById('appt-input-notes').value = '';
           loadAppointmentsData();
         } else {
-          alert('Цаг захиалахад алдаа гарлаа: ' + (json.message || 'Энэ цаг аль хэдийн захиалагдсан байж магадгүй.'));
+          showToast('Цаг захиалахад алдаа гарлаа: ' + (json.message || 'Энэ цаг аль хэдийн захиалагдсан байж магадгүй.'), 'error');
         }
       } catch (err) {
-        alert('Холболтын алдаа: ' + err);
+        showToast('Холболтын алдаа: ' + err, 'error');
       } finally {
         btn.disabled = false;
         btn.innerText = 'Цаг товлох';
@@ -5656,10 +5656,10 @@
           showToast('✅ Төлөв амжилттай шинэчлэгдлээ!');
           loadAppointmentsData();
         } else {
-          alert('Алдаа: ' + (json.message || 'Шинэчилж чадсангүй'));
+          showToast('Алдаа: ' + (json.message || 'Шинэчилж чадсангүй'), 'error');
         }
       } catch (err) {
-        alert('Холболтын алдаа: ' + err);
+        showToast('Холболтын алдаа: ' + err, 'error');
       }
     }
 
@@ -5739,7 +5739,7 @@
       const name = document.getElementById('ca-name').value.trim();
       const dmText = document.getElementById('ca-dm-text').value.trim();
       if (!name || !dmText) {
-        alert('Нэр болон DM мессежээ оруулна уу!');
+        showToast('Нэр болон DM мессежээ оруулна уу!', 'error');
         return;
       }
       const res = await fetch('/api/automations/comments', {
@@ -5763,7 +5763,7 @@
         loadNoflowAutomationData();
       } else {
         const err = await res.json().catch(() => ({}));
-        alert('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'));
+        showToast('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'), 'error');
       }
     }
 
@@ -5798,7 +5798,7 @@
       const title = document.getElementById('tl-title').value.trim();
       const targetUrl = document.getElementById('tl-url').value.trim();
       if (!targetUrl) {
-        alert('Очих URL оруулна уу!');
+        showToast('Очих URL оруулна уу!', 'error');
         return;
       }
       const res = await fetch('/api/automations/links', {
@@ -5817,7 +5817,7 @@
         loadNoflowAutomationData();
       } else {
         const err = await res.json().catch(() => ({}));
-        alert('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'));
+        showToast('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'), 'error');
       }
     }
 

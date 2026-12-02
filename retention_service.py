@@ -18,7 +18,8 @@ async def dispatch_channel_message(
     page_id: str,
     sender_id: str,
     channel: str,
-    message_text: str
+    message_text: str,
+    http_client: Optional[httpx.AsyncClient] = None,
 ) -> bool:
     """Сувгийн онцлогоос хамааран харилцагч руу мессеж илгээх"""
     page = database.get_page(page_id) or {}
@@ -42,17 +43,16 @@ async def dispatch_channel_message(
             return False
         url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
         try:
-            async with httpx.AsyncClient() as client:
-                res = await client.post(url, json={"chat_id": raw_chat_id, "text": message_text}, timeout=10.0)
-                if res.status_code == 200:
-                    database.save_chat_message(page_id, sender_id, "telegram", "bot", message_text)
-                    return True
-                # E-33-1: a non-200 (e.g. 403 "bot was blocked by the user") used to fall
-                # through this branch into the generic fallback below, which returns True
-                # and persists the message. The caller then counted an undelivered message
-                # as delivered and wrote a "bot" row the customer never received.
-                logger.warning(f"Telegram dispatch non-200 [{res.status_code}] to {sender_id}: {getattr(res, 'text', '')}")
-                return False
+            if http_client is not None:
+                res = await http_client.post(url, json={"chat_id": raw_chat_id, "text": message_text}, timeout=10.0)
+            else:
+                async with httpx.AsyncClient() as client:
+                    res = await client.post(url, json={"chat_id": raw_chat_id, "text": message_text}, timeout=10.0)
+            if res.status_code == 200:
+                database.save_chat_message(page_id, sender_id, "telegram", "bot", message_text)
+                return True
+            logger.warning(f"Telegram dispatch non-200 [{res.status_code}] to {sender_id}: {getattr(res, 'text', '')}")
+            return False
         except Exception as e:
             logger.error(f"Telegram dispatch error to {sender_id}: {e}")
             return False
@@ -71,14 +71,17 @@ async def dispatch_channel_message(
             "message": {"text": message_text}
         }
         try:
-            async with httpx.AsyncClient() as client:
-                res = await client.post(url, json=payload, timeout=10.0)
-                if res.status_code == 200:
-                    database.save_chat_message(page_id, sender_id, channel, "bot", message_text)
-                    return True
-                else:
-                    logger.warning(f"Meta dispatch non-200 [{res.status_code}] to {sender_id}: {res.text}")
-                    return False
+            if http_client is not None:
+                res = await http_client.post(url, json=payload, timeout=10.0)
+            else:
+                async with httpx.AsyncClient() as client:
+                    res = await client.post(url, json=payload, timeout=10.0)
+            if res.status_code == 200:
+                database.save_chat_message(page_id, sender_id, channel, "bot", message_text)
+                return True
+            else:
+                logger.warning(f"Meta dispatch non-200 [{res.status_code}] to {sender_id}: {res.text}")
+                return False
         except Exception as e:
             logger.error(f"Meta dispatch error to {sender_id}: {e}")
             return False
@@ -191,20 +194,20 @@ async def send_broadcast(
     audience = database.get_broadcast_audience(page_id, segment=target_segment)
     sent_count = 0
 
-    for member in audience:
-        sid = member.get("sender_id")
-        chn = member.get("channel", "web")
-        if not sid:
-            continue
+    async with httpx.AsyncClient(timeout=10.0) as shared_client:
+        for member in audience:
+            sid = member.get("sender_id")
+            chn = member.get("channel", "web")
+            if not sid:
+                continue
 
-        if channel != "all" and chn != channel:
-            continue
+            if channel != "all" and chn != channel:
+                continue
 
-        success = await dispatch_channel_message(page_id, sid, chn, message)
-        if success:
-            sent_count += 1
-            # Throttling to prevent provider rate limiting
-            await asyncio.sleep(0.05)
+            success = await dispatch_channel_message(page_id, sid, chn, message, http_client=shared_client)
+            if success:
+                sent_count += 1
+                await asyncio.sleep(0.05)
 
     camp = database.create_marketing_campaign(
         page_id=page_id,

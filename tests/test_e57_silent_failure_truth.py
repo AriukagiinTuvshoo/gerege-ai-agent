@@ -852,8 +852,11 @@ class TestF572TokenLimitClientGuard:
         body = _fn_body("dashboard.html", "handleSaveClientCredentials")
         # every failure branch returns before the toast
         idx_toast = body.index(self.TOAST)
-        # only the alerts that *precede* the toast can fall through to it
-        failure_branches = [m.start() for m in re.finditer(r"alert\(", body) if m.start() < idx_toast]
+        # only the alerts/error-toasts that *precede* the success toast can fall through to it
+        failure_branches = [
+            m.start() for m in re.finditer(r"(?:alert|showToast)\(", body)
+            if m.start() < idx_toast - 15
+        ]
         assert len(failure_branches) >= 3, (
             "expected the empty-username, bad-limit and refused-limit alerts, found %d"
             % len(failure_branches)
@@ -861,8 +864,8 @@ class TestF572TokenLimitClientGuard:
         for at in failure_branches:
             tail = body[at:idx_toast]
             assert "return;" in tail, "an alert without a return still falls through to the success toast"
-        # the catch-block alert sits after the toast and cannot reach it
-        assert body.rindex("alert(") > idx_toast
+        # the catch-block alert/toast sits after the success toast and cannot reach it
+        assert max(m.start() for m in re.finditer(r"(?:alert|showToast)\(", body)) > idx_toast
 
     def test_the_server_side_contract_is_unchanged(self, monkeypatch):
         """P54: 200 with `preserved`/`ignored_fields`, never a silent overwrite.

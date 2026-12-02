@@ -736,7 +736,7 @@ def _safe_cast_sql(column: str, target) -> str:
     if isinstance(target, sa.Float):
         # '' is not a number; anything non-numeric becomes NULL rather than aborting.
         return (
-            f"CASE WHEN btrim({col}::text) ~ '^[+-]?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' "
+            rf"CASE WHEN btrim({col}::text) ~ '^[+-]?[0-9]*\.?[0-9]+([eE][+-]?[0-9]+)?$' "
             f"THEN btrim({col}::text)::double precision ELSE NULL END"
         )
     if isinstance(target, sa.String) and target.length:
