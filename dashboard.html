@@ -60,115 +60,208 @@
   </script>
 
   <style>
+    :root {
+      /* Gerege Atelier — Perceptual OKLCH Token System */
+      --surface-canvas: oklch(0.974 0.006 85);
+      --surface-card: oklch(0.996 0.002 85 / 0.90);
+      --surface-subtle: oklch(0.954 0.008 82);
+      --ink-primary: oklch(0.18 0.008 60);
+      --ink-secondary: oklch(0.42 0.012 60);
+      --ink-muted: oklch(0.50 0.012 60);
+      --accent-jade: oklch(0.50 0.13 162);
+      --accent-jade-hover: oklch(0.44 0.13 162);
+      --accent-bronze: oklch(0.58 0.14 62);
+      --border-hairline: rgba(25, 23, 21, 0.085);
+      --border-specular: rgba(255, 255, 255, 0.92);
+      --spring-snappy: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     body {
-      background-color: #F8F6F0;
-      color: #1C1917;
+      background-color: var(--surface-canvas);
+      color: var(--ink-primary);
       font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow-x: hidden;
       font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'tnum';
+      letter-spacing: -0.008em;
     }
 
-    /* Handcrafted Organic Tactile Noise Overlay */
+    .font-editorial {
+      font-family: "Instrument Serif", Georgia, serif;
+      letter-spacing: -0.025em;
+    }
+
+    /* Tactile Film-Grain Micro-Noise Overlay */
     body::before {
       content: "";
       position: fixed;
       top: 0; left: 0; width: 100vw; height: 100vh;
       pointer-events: none;
       z-index: 9999;
-      opacity: 0.03;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      opacity: 0.026;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
     }
-    
+
+    /* Atmospheric Warm Editorial Canvas with Subtle Radial Aura */
     .bg-ambient {
-      background-color: #F8F6F0;
-      background-image: radial-gradient(rgba(41, 37, 36, 0.06) 1px, transparent 1px);
-      background-size: 24px 24px;
+      background-color: #F7F5EE;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(5, 150, 105, 0.075), transparent 60%),
+        radial-gradient(ellipse 65% 45% at 88% 0%, rgba(180, 83, 9, 0.055), transparent 55%),
+        radial-gradient(rgba(25, 23, 21, 0.045) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 26px 26px;
+      background-attachment: fixed, fixed, scroll;
     }
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(41, 37, 36, 0.15); border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(41, 37, 36, 0.28); }
+    ::-webkit-scrollbar-thumb { background: rgba(25, 23, 21, 0.16); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(25, 23, 21, 0.30); }
+    .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+    .scrollbar-none::-webkit-scrollbar { display: none; }
 
+    /* True Tactile Liquid-Glass & Specular Elevation Cards */
     .glass-card {
-      background: #FFFFFF;
-      border: 1px solid rgba(41, 37, 36, 0.09);
-      border-radius: 20px;
-      box-shadow: 0 4px 20px -2px rgba(41, 37, 36, 0.04), 0 2px 6px -1px rgba(41, 37, 36, 0.02);
-    }
-    .glass-card-hover {
-      transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 251, 248, 0.92) 100%);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 22px;
+      box-shadow:
+        0 1px 2px rgba(25, 23, 21, 0.03),
+        0 10px 30px -10px rgba(25, 23, 21, 0.065),
+        inset 0 1px 0 var(--border-specular);
+      transition: border-color 0.22s var(--spring-snappy), box-shadow 0.24s var(--spring-snappy), transform 0.22s var(--spring-snappy);
     }
     .glass-card-hover:hover {
-      border-color: rgba(5, 150, 105, 0.35);
-      box-shadow: 0 12px 32px -8px rgba(41, 37, 36, 0.08);
+      border-color: rgba(4, 120, 87, 0.30);
+      box-shadow:
+        0 2px 6px rgba(25, 23, 21, 0.04),
+        0 18px 40px -12px rgba(25, 23, 21, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+      transform: translateY(-1px);
     }
 
+    /* Interactive Pointer-Glow Specular Hero Card */
+    .atelier-hero-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .atelier-hero-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(5, 150, 105, 0.075), transparent 60%);
+    }
+    .atelier-hero-card:hover::after { opacity: 1; }
+
+    /* Luminous Liquid-Glass Header */
+    .liquid-header {
+      background: linear-gradient(180deg, rgba(250, 248, 243, 0.92) 0%, rgba(247, 245, 238, 0.84) 100%);
+      backdrop-filter: blur(22px) saturate(175%);
+      -webkit-backdrop-filter: blur(22px) saturate(175%);
+      box-shadow:
+        0 1px 0 rgba(25, 23, 21, 0.07),
+        0 8px 28px -12px rgba(25, 23, 21, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    /* Tab Pill Rail — Active Obsidian Anchor */
+    .tab-btn {
+      transition: background-color 0.18s var(--spring-snappy), color 0.18s var(--spring-snappy), transform 0.14s var(--spring-snappy), box-shadow 0.18s var(--spring-snappy);
+    }
+    .tab-btn:active { transform: scale(0.97); }
+    .tab-btn-active {
+      background: #191715 !important;
+      color: #FAF8F3 !important;
+      border: 1px solid rgba(25, 23, 21, 0.9) !important;
+      box-shadow: 0 4px 14px -4px rgba(25, 23, 21, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    }
+    .tab-btn-active i { color: #34D399 !important; }
+
+    /* Chat Message Bubbles */
     .msg-user {
-      background: #059669;
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
       color: #FFFFFF;
-      border-radius: 16px 16px 4px 16px;
-      box-shadow: 0 2px 8px -1px rgba(5, 150, 105, 0.25);
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 4px 12px -2px rgba(4, 120, 87, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
     .msg-bot {
       background: #FFFFFF;
-      color: #1C1917;
-      border: 1px solid rgba(41, 37, 36, 0.1);
-      border-radius: 16px 16px 16px 4px;
-      box-shadow: 0 2px 6px -1px rgba(41, 37, 36, 0.04);
+      color: #191715;
+      border: 1px solid rgba(25, 23, 21, 0.09);
+      border-radius: 18px 18px 18px 4px;
+      box-shadow: 0 2px 8px -2px rgba(25, 23, 21, 0.05);
     }
     .msg-agent {
-      background: #065F46;
+      background: linear-gradient(135deg, #065F46 0%, #064E3B 100%);
       color: #FFFFFF;
-      border-radius: 16px 16px 4px 16px;
-      box-shadow: 0 2px 8px -1px rgba(6, 95, 70, 0.25);
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 4px 12px -2px rgba(6, 78, 59, 0.28);
     }
 
+    /* Tactile Buttons with Spring Press */
     .btn-action-primary {
-      background: #1C1917;
-      color: #FFFFFF;
+      background: linear-gradient(180deg, #24211E 0%, #191715 100%);
+      color: #FAF8F3;
       font-weight: 600;
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 8px -2px rgba(25, 23, 21, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: transform 0.16s var(--spring-snappy), box-shadow 0.18s var(--spring-snappy), background 0.18s ease;
     }
     .btn-action-primary:hover {
-      background: #292524;
+      background: linear-gradient(180deg, #2E2A26 0%, #1C1917 100%);
       transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(28, 25, 23, 0.15);
+      box-shadow: 0 8px 20px -6px rgba(25, 23, 21, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
+    .btn-action-primary:active { transform: scale(0.98); }
 
     .btn-action-secondary {
-      background: #FFFFFF;
+      background: rgba(255, 255, 255, 0.92);
       color: #292524;
-      border: 1px solid rgba(41, 37, 36, 0.12);
+      border: 1px solid rgba(25, 23, 21, 0.11);
       font-weight: 600;
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 1px 2px rgba(25, 23, 21, 0.03), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transition: transform 0.16s var(--spring-snappy), border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
     }
     .btn-action-secondary:hover {
-      background: #FAF8F5;
-      border-color: rgba(41, 37, 36, 0.22);
-      color: #1C1917;
+      background: #FFFFFF;
+      border-color: rgba(25, 23, 21, 0.22);
+      color: #191715;
       transform: translateY(-1px);
+      box-shadow: 0 6px 16px -6px rgba(25, 23, 21, 0.10);
     }
+    .btn-action-secondary:active { transform: scale(0.98); }
 
     .btn-action-emerald {
-      background: #059669;
+      background: linear-gradient(180deg, #059669 0%, #047857 100%);
       color: #FFFFFF;
       font-weight: 600;
-      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 4px 14px -4px rgba(4, 120, 87, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      transition: transform 0.16s var(--spring-snappy), box-shadow 0.18s ease;
     }
     .btn-action-emerald:hover {
-      background: #047857;
+      background: linear-gradient(180deg, #047857 0%, #065F46 100%);
       transform: translateY(-1px);
-      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25);
+      box-shadow: 0 8px 20px -5px rgba(4, 120, 87, 0.42);
     }
+    .btn-action-emerald:active { transform: scale(0.98); }
 
+    /* Anodized Titanium-Obsidian Phone Hardware Frame */
     .phone-container {
-      width: 360px;
-      height: 670px;
-      border-radius: 44px;
-      border: 7px solid #ECE7DF;
-      background: #FAF8F5;
-      box-shadow: 0 25px 60px -15px rgba(41, 37, 36, 0.15), 0 0 0 1px rgba(41, 37, 36, 0.08);
+      width: 364px;
+      max-width: 100%;
+      height: 676px;
+      border-radius: 48px;
+      border: 9px solid #1C1917;
+      background: #FAF8F3;
+      box-shadow:
+        0 32px 72px -18px rgba(25, 23, 21, 0.26),
+        0 12px 24px -10px rgba(25, 23, 21, 0.14),
+        0 0 0 1.5px rgba(255, 255, 255, 0.35),
+        0 0 0 3px rgba(25, 23, 21, 0.12),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.14);
       position: relative;
       display: flex;
       flex-direction: column;
@@ -179,27 +272,50 @@
       top: 10px;
       left: 50%;
       transform: translateX(-50%);
-      width: 96px;
-      height: 24px;
-      background: #1C1917;
+      width: 98px;
+      height: 25px;
+      background: #141210;
       border-radius: 20px;
       z-index: 50;
       display: flex;
       align-items: center;
       justify-content: flex-end;
       padding-right: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
     }
     .phone-island-cam {
       width: 8px;
       height: 8px;
-      background: #292524;
+      background: radial-gradient(circle at 35% 35%, #3B82F6 0%, #1E293B 45%, #09090B 100%);
       border-radius: 50%;
-      border: 1px solid #44403C;
+      border: 1px solid #3F3F46;
     }
+
+    /* Editorial Modal Glass */
+    .liquid-modal {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(250, 248, 243, 0.94) 100%);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(25, 23, 21, 0.10);
+      box-shadow:
+        0 32px 80px -20px rgba(25, 23, 21, 0.32),
+        0 8px 24px -8px rgba(25, 23, 21, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+
     @media (max-width: 639px) {
       button, select, a[role="button"], .tab-btn {
         min-height: 44px;
+      }
+      header button {
+        min-width: 44px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
       }
     }
   </style>
@@ -208,30 +324,31 @@
 <body class="bg-ambient min-h-screen flex flex-col antialiased selection:bg-emerald-500/20 selection:text-emerald-900 text-stone-900">
 
   <!-- ==================== TOP NAVIGATION BAR ==================== -->
-  <header class="sticky top-0 z-40 bg-[#FAF8F5]/95 backdrop-blur-xl border-b border-stone-200/90 shadow-[0_1px_4px_rgba(41,37,36,0.03)] transition-all">
+  <header class="sticky top-0 z-40 liquid-header border-b border-stone-200/80 transition-all">
+    <div class="h-[2px] w-full bg-gradient-to-r from-emerald-700/80 via-amber-600/60 to-emerald-700/80"></div>
     
     <!-- ROW 1: BRAND LOGO & BRANCH SWITCHER & QUICK ACTIONS -->
-    <div class="border-b border-stone-200/70">
-      <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 sm:gap-4">
+    <div class="border-b border-stone-200/60">
+      <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 min-h-14 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         
         <!-- Left: Brand & Branch Controls -->
         <div class="flex items-center gap-3 sm:gap-4 min-w-0">
           <!-- Gerege Emblem -->
           <div class="flex items-center gap-2.5 shrink-0">
             <div class="relative">
-              <div class="w-8 h-8 rounded-xl bg-[#1C1917] border border-stone-800 flex items-center justify-center text-white font-serif text-base font-bold shadow-sm">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-b from-[#292524] to-[#141210] border border-stone-700/80 flex items-center justify-center text-[#FAF8F3] font-editorial text-xl font-normal shadow-[0_4px_12px_-2px_rgba(25,23,21,0.35),inset_0_1px_0_rgba(255,255,255,0.2)]">
                 Г
               </div>
-              <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 border-2 border-[#FAF8F5]"></span>
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[#FAF8F3] shadow-sm"></span>
             </div>
             <div>
               <div class="flex items-center gap-1.5">
-                <span class="text-xs font-extrabold tracking-wider text-stone-900 uppercase">Гэрэгэ</span>
-                <span class="hidden sm:inline px-1.5 py-0.2 rounded text-[9px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                <span class="text-sm font-extrabold tracking-[0.06em] text-stone-900 uppercase">Гэрэгэ</span>
+                <span class="hidden sm:inline px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase bg-emerald-950/[0.06] text-emerald-800 border border-emerald-700/20">
                   Удирдлагын төв
                 </span>
               </div>
-              <p class="text-[10px] text-stone-500 hidden md:block">Харилцаа ба бүртгэлийн нэгдсэн систем</p>
+              <p class="text-[10px] text-stone-600 hidden md:block tracking-tight">Харилцаа ба бүртгэлийн нэгдсэн систем</p>
             </div>
           </div>
 
@@ -303,10 +420,10 @@
         </button>
         <span id="mobile-active-tab-label" class="text-xs font-bold text-stone-700 truncate">Туршилтын утас</span>
       </div>
-      <nav id="main-nav-tabs" class="hidden lg:flex flex-wrap items-center gap-1 text-xs font-semibold mt-2 lg:mt-0">
+      <nav id="main-nav-tabs" class="hidden lg:flex lg:flex-nowrap lg:overflow-x-auto scrollbar-none items-center gap-1 text-xs font-semibold mt-2 lg:mt-0 py-0.5">
         
-        <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="tab-btn px-4 py-2 rounded-xl bg-white text-stone-900 border border-stone-200/90 shadow-sm font-semibold transition flex items-center gap-2 whitespace-nowrap">
-          <i class="fa-solid fa-mobile-screen-button text-emerald-600 text-xs"></i>
+        <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="tab-btn tab-btn-active px-3.5 py-2 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap shrink-0">
+          <i class="fa-solid fa-mobile-screen-button text-emerald-700 text-xs"></i>
           <span>Туршилтын утас</span>
         </button>
 
@@ -402,12 +519,12 @@
           </div>
 
           <!-- Phone Status Bar -->
-          <div class="pt-2.5 px-6 flex justify-between items-center text-[10px] text-stone-500 select-none">
-            <span class="font-bold text-stone-800 font-bold tracking-wide">09:41</span>
-            <div class="flex items-center gap-1.5">
+          <div class="pt-2.5 px-6 flex justify-between items-center text-[10px] text-stone-700 select-none">
+            <span class="font-bold text-stone-900 tracking-wide font-mono">09:41</span>
+            <div class="flex items-center gap-1.5 text-stone-700">
               <i class="fa-solid fa-signal text-[9px]"></i>
               <i class="fa-solid fa-wifi text-[9px]"></i>
-              <i class="fa-solid fa-battery-full text-[11px] text-stone-200"></i>
+              <i class="fa-solid fa-battery-full text-[11px] text-stone-800"></i>
             </div>
           </div>
 
@@ -425,7 +542,7 @@
               <div>
                 <div class="flex items-center gap-1.5">
                   <span id="sim-page-title" class="text-xs font-bold text-stone-900 tracking-tight truncate max-w-[180px]">Gerege AI Салбар</span>
-                  <i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i>
+                  <i class="fa-solid fa-circle-check text-emerald-700 text-[10px]"></i>
                 </div>
                 <div class="text-[10px] text-emerald-700 font-medium flex items-center gap-1">
                   <span>Хариулахад бэлэн</span>
@@ -476,7 +593,7 @@
             <div class="flex items-center gap-2">
               <img id="sim-image-thumb" class="w-9 h-9 object-cover rounded-lg border border-stone-700">
               <div class="text-[11px]">
-                <div id="sim-image-name" class="font-bold text-white truncate max-w-[170px]">receipt.jpg</div>
+                <div id="sim-image-name" class="font-bold text-stone-900 truncate max-w-[170px]">receipt.jpg</div>
                 <div class="text-[10px] text-emerald-700 font-medium flex items-center gap-1">
                   <i class="fa-solid fa-check"></i> Баримт шалгахад бэлэн
                 </div>
@@ -532,25 +649,25 @@
       <div class="lg:col-span-7 space-y-6">
 
         <!-- Top Live Hero Banner -->
-        <div class="glass-card p-6 border border-stone-200/80">
+        <div class="glass-card atelier-hero-card p-6 sm:p-7">
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <div class="flex items-center gap-2 mb-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span class="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 tracking-wider uppercase">Идэвхтэй салбар</span>
+              <div class="flex items-center gap-2 mb-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.5)]"></span>
+                <span class="text-[10px] font-bold text-emerald-900 bg-emerald-50/90 px-2.5 py-0.5 rounded-full border border-emerald-200/80 tracking-[0.08em] uppercase">Идэвхтэй салбар</span>
               </div>
-              <h2 id="hero-page-title" class="text-xl font-bold text-stone-900 tracking-tight">Gerege AI Үндсэн Салбар</h2>
-              <p id="hero-page-desc" class="text-xs text-stone-600 mt-1 max-w-xl leading-relaxed">
+              <h2 id="hero-page-title" class="font-editorial text-3xl sm:text-[34px] leading-[1.08] text-stone-900">Gerege AI Үндсэн Салбар</h2>
+              <p id="hero-page-desc" class="text-xs text-stone-600 mt-1.5 max-w-xl leading-relaxed">
                 Салбарын шууд чат, харилцагчийн бүртгэл, холбогдсон хүснэгтүүд болон төлбөрийн дансны нэгдсэн удирдлага.
               </p>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button onclick="openGoogleSheetsModal()" class="btn-action-secondary px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm">
-                <i class="fa-solid fa-table-cells text-emerald-400 text-xs"></i>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openGoogleSheetsModal()" class="btn-action-secondary px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
+                <i class="fa-solid fa-table-cells text-emerald-700 text-xs"></i>
                 <span>Хүснэгтүүд удирдах</span>
               </button>
-              <button onclick="openAddPageModal()" class="btn-action-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm">
+              <button onclick="openAddPageModal()" class="btn-action-primary px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>Салбар нэмэх</span>
               </button>
@@ -558,26 +675,26 @@
           </div>
 
           <!-- Quick Metrics Bar -->
-          <div class="grid grid-cols-3 gap-4 mt-6 pt-5 border-t border-stone-200/80">
-            <div class="space-y-1">
-              <span class="text-[11px] font-medium text-stone-400">Нийт салбар</span>
-              <div id="stat-total-pages" class="text-2xl font-bold text-stone-900 font-mono">1</div>
-              <div class="text-[11px] text-stone-500">Системд холбогдсон</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-5 border-t border-stone-200/80">
+            <div class="p-3.5 rounded-2xl bg-stone-50/80 border border-stone-200/60 space-y-1">
+              <span class="text-[10px] font-bold uppercase tracking-[0.07em] text-stone-600">Нийт салбар</span>
+              <div id="stat-total-pages" class="text-2xl font-extrabold text-stone-900 font-mono tabular-nums">1</div>
+              <div class="text-[11px] text-stone-600">Системд холбогдсон</div>
             </div>
 
-            <div class="space-y-1">
-              <span class="text-[11px] font-medium text-stone-400">Нийт бүртгэл</span>
-              <div id="stat-total-leads" class="text-2xl font-bold text-stone-900 font-mono">0</div>
-              <div class="text-[11px] text-stone-500">Энэ салбарын харилцагчид</div>
+            <div class="p-3.5 rounded-2xl bg-stone-50/80 border border-stone-200/60 space-y-1">
+              <span class="text-[10px] font-bold uppercase tracking-[0.07em] text-stone-600">Нийт бүртгэл</span>
+              <div id="stat-total-leads" class="text-2xl font-extrabold text-stone-900 font-mono tabular-nums">0</div>
+              <div class="text-[11px] text-stone-600">Энэ салбарын харилцагчид</div>
             </div>
 
-            <div class="space-y-1">
-              <span class="text-[11px] font-medium text-stone-400">Баримт шалгагч</span>
-              <div class="text-sm font-semibold text-emerald-400 flex items-center gap-1.5 pt-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <div class="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/60 space-y-1">
+              <span class="text-[10px] font-bold uppercase tracking-[0.07em] text-emerald-900">Баримт шалгагч</span>
+              <div class="text-sm font-bold text-emerald-800 flex items-center gap-1.5 pt-1">
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
                 <span>Хэвийн ажиллаж байна</span>
               </div>
-              <div class="text-[11px] text-stone-500">Зурган баримт таних</div>
+              <div class="text-[11px] text-emerald-900/75">Зурган баримт таних</div>
             </div>
           </div>
         </div>
@@ -612,16 +729,16 @@
         <div class="glass-card rounded-3xl p-5 border border-stone-200/80">
           <div class="flex items-center justify-between mb-4">
             <h3 class="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-              <i class="fa-solid fa-paper-plane text-emerald-400"></i>
+              <i class="fa-solid fa-paper-plane text-emerald-700"></i>
               <span>Баримт баталгаажмагц хэрэглэгчид очих холбоосууд</span>
             </h3>
-            <button onclick="switchTab('links')" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold">
+            <button onclick="switchTab('links')" class="text-xs text-indigo-700 hover:text-indigo-900 font-semibold">
               Өөрчлөх <i class="fa-solid fa-arrow-right text-[10px]"></i>
             </button>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-stone-200/60 flex items-center justify-between">
+            <div class="p-3.5 rounded-2xl bg-stone-100/70 border border-stone-200/60 flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
                   <i class="fa-brands fa-telegram text-base"></i>
@@ -636,7 +753,7 @@
               </button>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-white/[0.03] border border-stone-200/60 flex items-center justify-between">
+            <div class="p-3.5 rounded-2xl bg-stone-100/70 border border-stone-200/60 flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400">
                   <i class="fa-brands fa-facebook text-base"></i>
@@ -660,7 +777,7 @@
               <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
               <span>Сүүлийн баримт болон бүртгэлүүд</span>
             </h3>
-            <button onclick="switchTab('leads')" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold">
+            <button onclick="switchTab('leads')" class="text-xs text-indigo-700 hover:text-indigo-900 font-semibold">
               Бүгдийг харах
             </button>
           </div>
@@ -682,10 +799,10 @@
       <div class="lg:col-span-4 glass-card rounded-3xl flex flex-col overflow-hidden border border-stone-200/80">
         <div class="p-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <i class="fa-solid fa-inbox text-indigo-400 text-sm"></i>
+            <i class="fa-solid fa-inbox text-indigo-700 text-sm"></i>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-900">Идэвхтэй Чат</h2>
           </div>
-          <button onclick="loadSessions()" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-stone-500 hover:text-white flex items-center justify-center transition" title="Шинэчлэх">
+          <button onclick="loadSessions()" class="w-7 h-7 rounded-lg bg-stone-100/70 hover:bg-white/[0.1] text-stone-500 hover:text-white flex items-center justify-center transition" title="Шинэчлэх">
             <i class="fa-solid fa-rotate text-xs"></i>
           </button>
         </div>
@@ -696,7 +813,7 @@
       <div class="lg:col-span-8 glass-card rounded-3xl flex flex-col overflow-hidden border border-stone-200/80">
         <div id="inbox-header" class="p-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <div class="w-10 h-10 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-700">
               <i class="fa-solid fa-user text-sm"></i>
             </div>
             <div>
@@ -718,7 +835,7 @@
         </div>
 
         <form id="inbox-reply-form" onsubmit="handleManagerSend(event)" class="p-3.5 bg-white border-t border-stone-200 flex items-center gap-2">
-          <input id="inbox-reply-txt" type="text" placeholder="Харилцагч руу менежерийн хувиар шууд хариу бичих..." autocomplete="off" disabled class="flex-1 bg-white/[0.05] border border-stone-200/80 rounded-xl px-4 py-2.5 text-xs text-stone-900 placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-40">
+          <input id="inbox-reply-txt" type="text" placeholder="Харилцагч руу менежерийн хувиар шууд хариу бичих..." autocomplete="off" disabled class="flex-1 bg-stone-100/70 border border-stone-200/80 rounded-xl px-4 py-2.5 text-xs text-stone-900 placeholder-slate-500 focus:outline-none focus:border-indigo-500 disabled:opacity-40">
           <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-glowEmerald transition flex items-center gap-2">
             <i class="fa-solid fa-paper-plane"></i>
             <span>Хариу Илгээх</span>
@@ -744,14 +861,14 @@
           <div class="flex items-center gap-3">
             <div class="relative">
               <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-500 text-xs"></i>
-              <input id="lead-search-input" onkeyup="filterLeads()" type="text" placeholder="Нэр, утас, үйлчилгээгээр хайх..." class="pl-9 pr-4 py-2 rounded-xl bg-white/[0.04] border border-stone-200/80 text-xs text-stone-900 placeholder-stone-500 focus:outline-none focus:border-stone-400 w-64">
+              <input id="lead-search-input" onkeyup="filterLeads()" type="text" placeholder="Нэр, утас, үйлчилгээгээр хайх..." class="pl-9 pr-4 py-2 rounded-xl bg-stone-100/70 border border-stone-200/80 text-xs text-stone-900 placeholder-stone-500 focus:outline-none focus:border-stone-400 w-64">
             </div>
             <button onclick="openGoogleSheetsModal()" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/90 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Олон хүснэгт холбох болон Excel оруулах">
-              <i class="fa-solid fa-table-cells text-emerald-400"></i>
+              <i class="fa-solid fa-table-cells text-emerald-700"></i>
               <span>Хүснэгт холбох</span>
             </button>
             <button onclick="downloadExcel()" class="btn-action-secondary px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Бүртгэлийг Excel (.xlsx) файлаар татах">
-              <i class="fa-solid fa-file-excel text-emerald-400"></i>
+              <i class="fa-solid fa-file-excel text-emerald-700"></i>
               <span>Excel татах</span>
             </button>
           </div>
@@ -1594,7 +1711,7 @@
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <div class="flex items-center gap-2 mb-1">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.06] text-stone-300 border border-stone-200/80 uppercase tracking-wider">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100/70 text-stone-300 border border-stone-200/80 uppercase tracking-wider">
                 Нийтлэлийн сан
               </span>
               <span class="text-xs text-stone-400">• Facebook болон Telegram хуудсанд тавих бэлдэц</span>
@@ -1798,7 +1915,7 @@
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Telegram групп холбоос:</label>
                 <div class="relative">
                   <input id="input-telegram-link" type="url" placeholder="https://t.me/..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono placeholder-stone-600 focus:outline-none focus:border-stone-500">
-                  <a id="btn-test-tg" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
+                  <a id="btn-test-tg" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-100/70 hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
                 </div>
               </div>
 
@@ -1806,7 +1923,7 @@
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Facebook групп холбоос:</label>
                 <div class="relative">
                   <input id="input-facebook-link" type="url" placeholder="https://www.facebook.com/groups/..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono placeholder-stone-600 focus:outline-none focus:border-stone-500">
-                  <a id="btn-test-fb" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
+                  <a id="btn-test-fb" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-100/70 hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
                 </div>
               </div>
             </div>
@@ -1814,7 +1931,7 @@
 
           <div class="space-y-4 pt-4 border-t border-white/[0.08]">
             <h3 class="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-              <i class="fa-solid fa-building-columns text-emerald-400 text-sm"></i>
+              <i class="fa-solid fa-building-columns text-emerald-700 text-sm"></i>
               <span>2. Төлбөр хүлээн авах дансны мэдээлэл</span>
             </h3>
 
@@ -1980,7 +2097,7 @@
       <div class="glass-card rounded-3xl p-6 sm:p-8 border border-stone-200/80 space-y-6">
         <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-white/[0.06] text-stone-200 flex items-center justify-center text-lg">
+            <div class="w-10 h-10 rounded-2xl bg-stone-100/70 text-stone-200 flex items-center justify-center text-lg">
               <i class="fa-solid fa-key"></i>
             </div>
             <div>
@@ -1994,7 +2111,7 @@
         </div>
 
         <!-- Token Usage Meter -->
-        <div class="p-5 rounded-2xl bg-white/[0.02] border border-stone-200/60 space-y-3">
+        <div class="p-5 rounded-2xl bg-stone-100/70 border border-stone-200/60 space-y-3">
           <div class="flex justify-between items-center text-xs">
             <span class="font-bold text-stone-300">Сарын хэрэглээ:</span>
             <span id="client-token-counter" class="font-mono font-bold text-stone-800 text-sm">0 / 100,000 нэгж</span>
@@ -2011,13 +2128,13 @@
 
         <!-- Custom Gemini Key Configuration -->
         <div class="space-y-4 text-xs pt-2">
-          <div class="p-4 rounded-2xl bg-white/[0.02] border border-stone-200/80 space-y-2">
+          <div class="p-4 rounded-2xl bg-stone-100/70 border border-stone-200/80 space-y-2">
             <div class="font-bold text-stone-900 flex items-center gap-2">
               <i class="fa-solid fa-circle-info text-stone-300"></i>
               <span>Өөрийн Google AI Studio түлхүүрийг холбох:</span>
             </div>
             <p class="text-stone-400 text-[11px] leading-relaxed">
-              Та Google-ийн албан ёсны <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-emerald-400 underline font-semibold">aistudio.google.com</a> хуудаснаас үнэ төлбөргүй Gemini API түлхүүр авч оруулснаар сарын хязгааргүй ажиллана.
+              Та Google-ийн албан ёсны <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-emerald-700 underline font-semibold">aistudio.google.com</a> хуудаснаас үнэ төлбөргүй Gemini API түлхүүр авч оруулснаар сарын хязгааргүй ажиллана.
             </p>
           </div>
 
@@ -2043,7 +2160,7 @@
       
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-white/[0.06] text-stone-200 flex items-center justify-center text-sm">
+          <div class="w-8 h-8 rounded-xl bg-stone-100/70 text-stone-200 flex items-center justify-center text-sm">
             <i class="fa-solid fa-plus"></i>
           </div>
           <div>
@@ -2060,31 +2177,31 @@
       <div class="space-y-1.5">
         <label class="text-[11px] font-bold text-stone-300 uppercase tracking-wider">Үйл ажиллагааны чиглэл сонгох:</label>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <button type="button" onclick="applyPreset('salon')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('salon')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-scissors text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Гоо сайхан</span>
           </button>
-          <button type="button" onclick="applyPreset('cargo')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('cargo')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-box text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Карго тээвэр</span>
           </button>
-          <button type="button" onclick="applyPreset('shop')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('shop')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-bag-shopping text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Дэлгүүр</span>
           </button>
-          <button type="button" onclick="applyPreset('restaurant')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('restaurant')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-utensils text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Ресторан</span>
           </button>
-          <button type="button" onclick="applyPreset('clinic')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('clinic')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-stethoscope text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Эмнэлэг</span>
           </button>
-          <button type="button" onclick="applyPreset('realestate')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('realestate')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-building text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Үл хөдлөх</span>
           </button>
-          <button type="button" onclick="applyPreset('course')" class="p-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.08] border border-stone-200/80 text-left transition flex items-center gap-2">
+          <button type="button" onclick="applyPreset('course')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-graduation-cap text-stone-400"></i>
             <span class="font-semibold text-stone-800 text-[11px]">Сургалт</span>
           </button>
@@ -2134,7 +2251,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeAddPageModal()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-stone-300 text-xs font-semibold transition">
+          <button type="button" onclick="closeAddPageModal()" class="px-4 py-2 rounded-xl bg-stone-100/70 hover:bg-white/[0.1] text-stone-300 text-xs font-semibold transition">
             Болих
           </button>
           <button type="submit" class="btn-action-primary px-5 py-2 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
@@ -2172,7 +2289,7 @@
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
             <span>1. Салбарын шууд нэвтрэх холбоос:</span>
           </span>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-medium">Нууц үггүй орно</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 font-medium">Нууц үггүй орно</span>
         </div>
         <div class="flex gap-2">
           <input id="access-modal-magic-link" readonly type="text" class="flex-1 bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3 py-2 text-xs text-stone-800 font-mono select-all focus:outline-none">
@@ -2292,17 +2409,17 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <span class="text-xs font-bold text-stone-800 flex items-center gap-2">
-            <i class="fa-solid fa-layer-group text-emerald-400 text-xs"></i>
+            <i class="fa-solid fa-layer-group text-emerald-700 text-xs"></i>
             <span>Холбогдсон хүснэгтүүд (<span id="sheets-total-count">0</span>):</span>
           </span>
-          <a href="https://sheets.new" target="_blank" class="text-[11px] text-emerald-400 hover:underline flex items-center gap-1">
+          <a href="https://sheets.new" target="_blank" class="text-[11px] text-emerald-700 hover:underline flex items-center gap-1">
             <i class="fa-solid fa-plus text-[10px]"></i>
             <span>Шинэ Google Sheet нээх</span>
           </a>
         </div>
 
         <div id="connected-sheets-list" class="space-y-2 max-h-56 overflow-y-auto pr-1 scrollbar-thin">
-          <div class="p-4 rounded-xl bg-white/[0.02] border border-stone-200/60 text-center text-xs text-stone-500">
+          <div class="p-4 rounded-xl bg-stone-100/70 border border-stone-200/60 text-center text-xs text-stone-500">
             Одоогоор хүснэгт холбоогүй байна. Доорх хэсгээс Google Sheet холбоос эсвэл Excel файл нэмнэ үү.
           </div>
         </div>
@@ -2312,7 +2429,7 @@
       <form onsubmit="handleAddGoogleSheetItem(event)" class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-3 text-xs">
         <div class="font-bold text-stone-800 flex items-center justify-between">
           <span class="flex items-center gap-2">
-            <i class="fa-brands fa-google-drive text-emerald-400"></i>
+            <i class="fa-brands fa-google-drive text-emerald-700"></i>
             <span>Google Sheet холбоос нэмэх (хэдэн ч хүснэгт нэмж болно):</span>
           </span>
           <span class="text-[10px] text-stone-400">Share: Anyone with link can view</span>
@@ -2332,15 +2449,15 @@
       <div class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-3 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-bold text-stone-800 flex items-center gap-2">
-            <i class="fa-solid fa-file-excel text-emerald-400"></i>
+            <i class="fa-solid fa-file-excel text-emerald-700"></i>
             <span>Компьютероос Excel (.xlsx, .csv) файл оруулах:</span>
           </span>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Олон хуудастай (Sheet) байж болно</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/20">Олон хуудастай (Sheet) байж болно</span>
         </div>
         <div class="flex items-center gap-3">
           <input type="file" id="excel-sheet-upload-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleUploadExcelFile(event)">
           <button type="button" onclick="document.getElementById('excel-sheet-upload-input').click()" class="btn-action-secondary px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
-            <i class="fa-solid fa-upload text-emerald-400"></i>
+            <i class="fa-solid fa-upload text-emerald-700"></i>
             <span id="excel-upload-btn-label">Excel файл сонгож оруулах (.xlsx / .csv)</span>
           </button>
           <span class="text-[11px] text-stone-400 leading-relaxed">
@@ -2586,35 +2703,41 @@
   </div>
 
   <!-- ==================== MODAL: AUTHENTICATION LOGIN OVERLAY ==================== -->
-  <div id="auth-modal" class="fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-md hidden flex items-center justify-center p-4">
-    <div class="glass-card max-w-md w-full rounded-3xl p-8 border border-white/[0.1] space-y-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+  <div id="auth-modal" class="fixed inset-0 z-50 bg-stone-950/55 backdrop-blur-lg hidden flex items-center justify-center p-4">
+    <div class="liquid-modal max-w-md w-full rounded-[28px] p-8 sm:p-9 space-y-6 relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div class="absolute -top-20 -right-20 w-44 h-44 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-20 -left-20 w-44 h-44 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
       
       <!-- 1. CLIENT LOGIN VIEW (Default for all public visitors & clients) -->
-      <div id="view-login-client" class="space-y-6">
-        <div class="text-center space-y-2">
-          <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 border border-white/[0.1] flex items-center justify-center text-stone-900 font-serif text-2xl">
+      <div id="view-login-client" class="space-y-6 relative">
+        <div class="text-center space-y-2.5">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-b from-[#292524] to-[#141210] border border-stone-700/80 flex items-center justify-center text-[#FAF8F3] font-editorial text-3xl shadow-[0_10px_24px_-6px_rgba(25,23,21,0.35),inset_0_1px_0_rgba(255,255,255,0.2)]">
             Г
           </div>
-          <h2 id="client-login-heading" class="text-xl font-extrabold text-stone-900 tracking-tight">Салбарын нэвтрэх хэсэг</h2>
-          <p class="text-xs text-stone-400">Байгууллагын нэвтрэх нэр болон нууц үгээ оруулна уу</p>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-bold uppercase tracking-[0.08em] text-emerald-900">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            Гэрэгэ Нэгдсэн Систем
+          </div>
+          <h2 id="client-login-heading" class="font-editorial text-3xl leading-tight text-stone-900">Салбарын нэвтрэх хэсэг</h2>
+          <p class="text-xs text-stone-600">Байгууллагын нэвтрэх нэр болон нууц үгээ оруулна уу</p>
         </div>
 
         <form id="form-login-client" onsubmit="handleClientLoginSubmit(event)" class="space-y-4 text-xs">
           <div>
-            <label class="text-stone-700 block mb-1.5 font-semibold">Салбарын нэр эсвэл нэвтрэх код:</label>
-            <input id="login-client-id" type="text" required placeholder="жишээ: cargo" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-900 focus:bg-white focus:border-emerald-600 focus:outline-none focus:border-stone-400 font-mono">
+            <label class="text-stone-800 block mb-1.5 font-semibold">Салбарын нэр эсвэл нэвтрэх код:</label>
+            <input id="login-client-id" type="text" required placeholder="жишээ: cargo" class="w-full min-h-[44px] bg-stone-50/90 border border-stone-200 rounded-xl px-3.5 py-3 text-stone-900 placeholder-stone-400 focus:bg-white focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 focus:outline-none font-mono transition">
           </div>
           <div>
-            <label class="text-stone-700 block mb-1.5 font-semibold">Нууц үг:</label>
+            <label class="text-stone-800 block mb-1.5 font-semibold">Нууц үг:</label>
             <div class="relative">
-              <input id="login-client-pass" type="password" placeholder="Нууц үгээ оруулна уу" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-900 focus:bg-white focus:border-emerald-600 focus:outline-none focus:border-stone-400 font-mono pr-11">
-              <button type="button" onclick="togglePasswordVisibility('login-client-pass', 'icon-toggle-client-pass')" class="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition p-1" title="Нууц үг харах / нуух">
+              <input id="login-client-pass" type="password" placeholder="Нууц үгээ оруулна уу" class="w-full min-h-[44px] bg-stone-50/90 border border-stone-200 rounded-xl px-3.5 py-3 text-stone-900 placeholder-stone-400 focus:bg-white focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 focus:outline-none font-mono pr-12 transition">
+              <button type="button" onclick="togglePasswordVisibility('login-client-pass', 'icon-toggle-client-pass')" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center justify-center" title="Нууц үг харах / нуух">
                 <i id="icon-toggle-client-pass" class="fa-solid fa-eye text-sm"></i>
               </button>
             </div>
           </div>
 
-          <button type="submit" class="btn-action-primary w-full py-3 rounded-xl font-bold text-xs shadow-sm transition flex items-center justify-center gap-2">
+          <button type="submit" class="btn-action-primary w-full min-h-[46px] py-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
             <span>Нэвтрэх</span>
             <i class="fa-solid fa-arrow-right"></i>
           </button>
@@ -2622,40 +2745,40 @@
 
         <!-- Subtle Discrete Admin Gate -->
         <div class="pt-4 border-t border-stone-200/80 text-center">
-          <button type="button" onclick="switchToAdminLogin()" class="text-[11px] text-stone-500 hover:text-stone-300 transition inline-flex items-center gap-1.5">
-            <i class="fa-solid fa-lock text-[10px]"></i>
+          <button type="button" onclick="switchToAdminLogin()" class="text-xs font-semibold text-stone-600 hover:text-stone-900 px-3 py-1.5 rounded-lg hover:bg-stone-100 transition inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-lock text-[10px] text-emerald-700"></i>
             <span>Ерөнхий удирдлага</span>
           </button>
         </div>
       </div>
 
       <!-- 2. SUPER ADMIN LOGIN VIEW -->
-      <div id="view-login-admin" class="space-y-6 hidden">
-        <div class="text-center space-y-2">
-          <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center text-xl shadow-sm">
+      <div id="view-login-admin" class="space-y-6 hidden relative">
+        <div class="text-center space-y-2.5">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-b from-emerald-800 to-emerald-950 border border-emerald-700/50 flex items-center justify-center text-emerald-100 text-xl shadow-[0_10px_24px_-6px_rgba(4,120,87,0.35),inset_0_1px_0_rgba(255,255,255,0.2)]">
             <i class="fa-solid fa-shield-halved"></i>
           </div>
-          <h2 class="text-xl font-extrabold text-stone-900 tracking-tight">Ерөнхий удирдлага</h2>
-          <p class="text-xs text-stone-400">Удирдлагын нууц үгээ оруулна уу</p>
+          <h2 class="font-editorial text-3xl leading-tight text-stone-900">Ерөнхий удирдлага</h2>
+          <p class="text-xs text-stone-600">Удирдлагын нууц үгээ оруулна уу</p>
         </div>
 
         <form id="form-login-admin" onsubmit="handleAdminLoginSubmit(event)" class="space-y-4 text-xs">
           <div>
-            <label class="text-stone-700 block mb-1.5 font-semibold">Нууц үг:</label>
+            <label class="text-stone-800 block mb-1.5 font-semibold">Нууц үг:</label>
             <div class="relative">
-              <input id="login-admin-pass" type="password" required placeholder="Нууц үгээ оруулна уу" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-stone-900 focus:bg-white focus:border-emerald-600 focus:outline-none focus:border-stone-400 font-mono pr-11">
-              <button type="button" onclick="togglePasswordVisibility('login-admin-pass', 'icon-toggle-admin-pass')" class="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition p-1" title="Нууц үг харах / нуух">
+              <input id="login-admin-pass" type="password" required placeholder="Нууц үгээ оруулна уу" class="w-full min-h-[44px] bg-stone-50/90 border border-stone-200 rounded-xl px-3.5 py-3 text-stone-900 placeholder-stone-400 focus:bg-white focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 focus:outline-none font-mono pr-12 transition">
+              <button type="button" onclick="togglePasswordVisibility('login-admin-pass', 'icon-toggle-admin-pass')" class="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center justify-center" title="Нууц үг харах / нуух">
                 <i id="icon-toggle-admin-pass" class="fa-solid fa-eye text-sm"></i>
               </button>
             </div>
           </div>
 
-          <button type="submit" class="btn-action-primary w-full py-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 shadow-sm">
+          <button type="submit" class="btn-action-primary w-full min-h-[46px] py-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2">
             <span>Удирдлагаар нэвтрэх</span>
             <i class="fa-solid fa-arrow-right"></i>
           </button>
 
-          <button type="button" onclick="switchToClientLogin()" class="w-full py-2.5 rounded-xl bg-transparent hover:bg-white/[0.04] text-stone-400 hover:text-stone-200 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+          <button type="button" onclick="switchToClientLogin()" class="w-full min-h-[44px] py-2.5 rounded-xl bg-transparent hover:bg-stone-100 text-stone-600 hover:text-stone-900 text-xs font-semibold transition flex items-center justify-center gap-1.5">
             <i class="fa-solid fa-arrow-left"></i>
             <span>Салбарын нэвтрэх хэсэг рүү буцах</span>
           </button>
@@ -2683,12 +2806,21 @@
       }
     }
 
+    // Interactive Pointer-Glow Specular Sheen on Hero Atelier Cards
+    document.addEventListener('pointermove', (e) => {
+      const card = e.target.closest && e.target.closest('.atelier-hero-card');
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+    }, { passive: true });
+
     // Tab Switching
     function switchTab(tabId) {
       activeTabId = tabId;
       document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('bg-white', 'text-stone-900', 'border', 'border-stone-200/90', 'shadow-sm', 'font-semibold', 'bg-zinc-800', 'text-white');
+        btn.classList.remove('tab-btn-active', 'bg-white', 'text-stone-900', 'border', 'border-stone-200/90', 'shadow-sm', 'font-semibold', 'bg-zinc-800', 'text-white');
         btn.classList.add('text-stone-600');
       });
 
@@ -2697,7 +2829,7 @@
 
       if (targetTab) targetTab.classList.remove('hidden');
       if (targetBtn) {
-        targetBtn.classList.add('bg-white', 'text-stone-900', 'border', 'border-stone-200/90', 'shadow-sm', 'font-semibold');
+        targetBtn.classList.add('tab-btn-active', 'font-semibold');
         targetBtn.classList.remove('text-stone-600');
         const mobileLabel = document.getElementById('mobile-active-tab-label');
         if (mobileLabel) mobileLabel.textContent = targetBtn.innerText.trim();
@@ -3154,7 +3286,7 @@
         if (badgeElem) {
           badgeElem.innerText = configured ? 'Бэлэн' : 'Тохиргоогүй';
           badgeElem.className = configured
-            ? 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+            ? 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-700 border border-emerald-500/20'
             : 'text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20';
         }
         const noteElem = document.getElementById('settings-webhook-verify-token-note');
@@ -3904,7 +4036,7 @@
       const box = document.getElementById('sim-messages');
       box.innerHTML = `
         <div class="text-center my-2">
-          <span class="px-2.5 py-0.5 rounded-full text-[10px] bg-white/[0.04] text-stone-500 border border-stone-200/60">
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] bg-stone-100/70 text-stone-500 border border-stone-200/60">
             Өнөөдөр
           </span>
         </div>
@@ -4157,12 +4289,12 @@
           <td class="p-3.5 font-bold text-stone-900">${escapeHtml(item.name || 'Харилцагч')}</td>
           <td class="p-3.5 font-mono text-emerald-700 font-semibold">${escapeHtml(item.phone || '-')}</td>
           <td class="p-3.5">
-            <span class="${item.service && item.service.includes('Баримт') ? 'text-emerald-400 font-semibold' : 'text-stone-700'}">
+            <span class="${item.service && item.service.includes('Баримт') ? 'text-emerald-700 font-semibold' : 'text-stone-700'}">
               ${escapeHtml(item.service || 'Үйлчилгээ')}
             </span>
           </td>
           <td class="p-3.5">
-            <span class="px-2 py-0.5 rounded text-[10px] bg-white/[0.05] border border-stone-200/80 text-stone-700">
+            <span class="px-2 py-0.5 rounded text-[10px] bg-stone-100/70 border border-stone-200/80 text-stone-700">
               ${escapeHtml(item.channel || 'web')}
             </span>
           </td>
@@ -4195,11 +4327,11 @@
           <div>
             <span class="font-bold text-stone-900">${escapeHtml(item.name || 'Харилцагч')}</span>
             <span class="text-emerald-700 ml-2 font-mono font-medium">${escapeHtml(item.phone || '')}</span>
-            <div class="text-[11px] ${item.service && item.service.includes('Баримт') ? 'text-emerald-400' : 'text-stone-400'}">
+            <div class="text-[11px] ${item.service && item.service.includes('Баримт') ? 'text-emerald-700' : 'text-stone-400'}">
               ${escapeHtml(item.service || 'Шууд бүртгэл')}
             </div>
           </div>
-          <span class="px-2 py-0.5 rounded text-[10px] bg-white/[0.05] border border-stone-200/80 text-stone-700 font-mono">
+          <span class="px-2 py-0.5 rounded text-[10px] bg-stone-100/70 border border-stone-200/80 text-stone-700 font-mono">
             ${escapeHtml(item.channel || 'web')}
           </span>
         </div>
@@ -4253,7 +4385,7 @@
           const isSelected = s.sender_id === selectedInboxSessionId;
           const badge = s.is_human_takeover 
             ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/30">Хүн</span>'
-            : '<span class="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-400 border border-indigo-500/30">AI</span>';
+            : '<span class="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-700 border border-indigo-500/30">AI</span>';
 
           return `
             <div data-sender-id="${escapeHtml(s.sender_id)}" onclick="selectSession(this.dataset.senderId)" class="p-3.5 cursor-pointer transition ${isSelected ? 'bg-emerald-50/70 border-l-4 border-emerald-600' : 'hover:bg-stone-50'}">
@@ -4263,7 +4395,7 @@
               </div>
               <div class="text-[11px] text-stone-500 truncate mt-1">${escapeHtml(s.last_message || '...')}</div>
               <div class="flex items-center justify-between text-[10px] text-stone-400 mt-2">
-                <span class="px-1.5 py-0.5 rounded bg-white/[0.04] text-[9px] font-mono">${escapeHtml(s.channel)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-stone-100/70 text-[9px] font-mono">${escapeHtml(s.channel)}</span>
                 <span>${s.updated_at ? s.updated_at.split(' ')[1] : ''}</span>
               </div>
             </div>
@@ -4311,7 +4443,7 @@
             return `
               <div class="flex justify-start">
                 <div class="msg-bot px-3.5 py-2 text-xs max-w-[80%] shadow-sm">
-                  <span class="text-[9px] text-indigo-400 block mb-0.5 font-bold">🤖 AI АГЕНТ:</span>
+                  <span class="text-[9px] text-indigo-700 block mb-0.5 font-bold">🤖 AI АГЕНТ:</span>
                   ${escapeHtml(m.content)}
                 </div>
               </div>
@@ -4331,8 +4463,8 @@
         btn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-1.5 shadow";
         btn.innerHTML = `<i class="fa-solid fa-hand"></i> <span>Хүн удирдаж байна (AI-д буцаах)</span>`;
       } else {
-        btn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white/[0.06] hover:bg-white/[0.12] text-stone-800 border border-white/[0.1] flex items-center gap-1.5";
-        btn.innerHTML = `<i class="fa-solid fa-user-check text-indigo-400"></i> <span>Хүн шилжүүлж авах</span>`;
+        btn.className = "px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stone-100/70 hover:bg-white/[0.12] text-stone-800 border border-white/[0.1] flex items-center gap-1.5";
+        btn.innerHTML = `<i class="fa-solid fa-user-check text-indigo-700"></i> <span>Хүн шилжүүлж авах</span>`;
       }
     }
 
@@ -4805,7 +4937,7 @@
         const passStatusElem = document.getElementById('access-modal-pass-status');
         if (passStatusElem) {
           if (page.has_password) {
-            passStatusElem.innerHTML = `<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i> Нууц үг тохируулсан байна.</span> <span class="text-stone-500 text-[10px]">(Солих бол шинэ нууц үг бичнэ үү)</span>`;
+            passStatusElem.innerHTML = `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i> Нууц үг тохируулсан байна.</span> <span class="text-stone-500 text-[10px]">(Солих бол шинэ нууц үг бичнэ үү)</span>`;
           } else {
             passStatusElem.innerHTML = `<span class="text-amber-400 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Нууц үг хараахан тохируулаагүй байна!</span> <span class="text-stone-500 text-[10px]">(Энд шинэ нууц үг бичиж хадгална уу)</span>`;
           }
@@ -4813,8 +4945,8 @@
 
         const statusElem = document.getElementById('access-modal-gemini-status');
         if (page.has_custom_gemini_key) {
-          statusElem.className = "w-full p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-semibold truncate";
-          statusElem.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Өөрийн түлхүүртэй (0₮)`;
+          statusElem.className = "w-full p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 font-semibold truncate";
+          statusElem.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> Өөрийн түлхүүртэй (0₮)`;
         } else {
           const used = (page.tokens_used || 0).toLocaleString();
           const limit = (page.monthly_token_limit || 100000).toLocaleString();
@@ -4887,7 +5019,7 @@
 
       if (!pageSheetsList || pageSheetsList.length === 0) {
         container.innerHTML = `
-          <div class="p-4 rounded-xl bg-white/[0.02] border border-stone-200/60 text-center text-xs text-stone-500">
+          <div class="p-4 rounded-xl bg-stone-100/70 border border-stone-200/60 text-center text-xs text-stone-500">
             Одоогоор хүснэгт холбоогүй байна. Доорх хэсгээс Google Sheet холбоос эсвэл Excel файл нэмнэ үү.
           </div>
         `;
@@ -4897,11 +5029,11 @@
       container.innerHTML = pageSheetsList.map((s, idx) => {
         const isExcel = s.type === 'excel';
         const typeBadge = isExcel 
-          ? `<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">Excel (.xlsx)</span>`
+          ? `<span class="px-2 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-700 border border-emerald-500/20 font-mono">Excel (.xlsx)</span>`
           : `<span class="px-2 py-0.5 rounded text-[10px] bg-sky-500/10 text-sky-400 border border-sky-500/20 font-mono">Google Sheet</span>`;
         
         const openAction = (s.url && !isExcel)
-          ? `<a href="${escapeHtml(s.url)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-stone-300 hover:text-white text-xs transition flex items-center gap-1">
+          ? `<a href="${escapeHtml(s.url)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-stone-100/70 hover:bg-white/[0.1] text-stone-300 hover:text-white text-xs transition flex items-center gap-1">
                <span>Нээх</span> <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
              </a>`
           : '';
@@ -5129,7 +5261,7 @@
         });
         const data = await res.json();
         if (data.success) {
-          statusText.className = "font-bold text-emerald-400 flex items-center gap-1.5";
+          statusText.className = "font-bold text-emerald-700 flex items-center gap-1.5";
           statusText.innerHTML = `<i class="fa-solid fa-check-circle"></i> <span>Хүснэгттэй амжилттай холбогдлоо!</span>`;
           countText.innerText = `${data.count} мөр бичлэг олдлоо`;
           columnsText.innerText = (data.columns || []).join(', ');
@@ -5243,9 +5375,9 @@
         const pill = document.getElementById('client-quota-status-pill');
         const hint = document.getElementById('client-custom-key-hint');
         if (page.has_custom_gemini_key) {
-          pill.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
-          pill.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Өөрийн Түлхүүртэй (0₮)`;
-          hint.innerHTML = `<span class="text-emerald-400 font-semibold">Хувийн түлхүүр идэвхтэй:</span> ${page.gemini_api_key_masked || '••••'}`;
+          pill.className = "px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 border border-emerald-500/20";
+          pill.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-700 mr-1"></i> Өөрийн Түлхүүртэй (0₮)`;
+          hint.innerHTML = `<span class="text-emerald-700 font-semibold">Хувийн түлхүүр идэвхтэй:</span> ${page.gemini_api_key_masked || '••••'}`;
         } else {
           pill.className = "px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20";
           pill.innerHTML = `🟡 Админы Квот`;
