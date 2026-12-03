@@ -2163,6 +2163,81 @@ async def update_knowledge(payload: Dict[str, Any], request: Request, page_id: O
     agent.reset_sessions(target_id)
     return {"status": "success", "message": f"{target_id} хуудасны мэдлэгийн сан амжилттай шинэчлэгдлээ!"}
 
+
+@app.post("/api/knowledge/auto-onboard")
+async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page_id: Optional[str] = Query(None)):
+    """1-Click AI Onboarding: түүхий үнийн жагсаалт / FB постоос мэдлэгийн санг автоматаар бөглөж хадгална."""
+    target_id = await core_security.enforce_tenant_scope(
+        request,
+        requested_page_id=page_id or payload.get("page_id"),
+        require_auth=True,
+        permission="knowledge:write",
+    )
+    raw_text = str(payload.get("raw_text") or "").strip()
+    if len(raw_text) < 5:
+        raise HTTPException(status_code=400, detail="Бизнесийн мэдээлэл эсвэл үнийн жагсаалтаа оруулна уу (дор хаяж 5 тэмдэгт).")
+
+    page_obj = database.get_page(target_id)
+    if not page_obj:
+        return JSONResponse(
+            status_code=404,
+            content={"status": "error", "written": False, "page_id": target_id, "message": f"'{target_id}' хуудас олдсонгүй."},
+        )
+
+    import onboarding_service
+
+    extracted = onboarding_service.extract_business_knowledge(
+        raw_text=raw_text,
+        page_name=page_obj.get("name", ""),
+        api_key=page_obj.get("gemini_api_key", ""),
+    )
+
+    existing_kb = page_obj.get("knowledge_json")
+    if isinstance(existing_kb, str):
+        try:
+            existing_kb = json.loads(existing_kb)
+        except Exception:
+            existing_kb = {}
+    if not isinstance(existing_kb, dict):
+        existing_kb = {}
+
+    merged_kb = {
+        **existing_kb,
+        "category": extracted["category"],
+        "company": {**(existing_kb.get("company") or {}), **extracted["company"]},
+        "services": extracted["services"] or existing_kb.get("services") or [],
+        "dramas": extracted["dramas"] or existing_kb.get("dramas") or [],
+        "faqs": extracted["faqs"] or existing_kb.get("faqs") or [],
+    }
+    k_str = json.dumps(merged_kb, ensure_ascii=False, indent=2)
+
+    database.save_page(
+        page_id=target_id,
+        name=page_obj.get("name", "Page"),
+        category=extracted["category"],
+        page_access_token=page_obj.get("page_access_token", ""),
+        verify_token=page_obj.get("verify_token") or "",
+        knowledge_json=k_str,
+        gemini_api_key=page_obj.get("gemini_api_key", ""),
+        monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
+        is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
+    )
+    if target_id == database.DEFAULT_PAGE_ID:
+        knowledge_base.save_knowledge(merged_kb)
+
+    agent.reset_sessions(target_id)
+    slug = page_obj.get("client_username") or target_id
+    return {
+        "status": "success",
+        "mode": extracted["mode"],
+        "category": extracted["category"],
+        "services_count": len(merged_kb["services"]),
+        "faqs_count": len(merged_kb["faqs"]),
+        "knowledge": merged_kb,
+        "demo_path": f"/b/{slug}",
+        "message": f"Амжилттай! {len(merged_kb['services'])} үйлчилгээ, {len(merged_kb['faqs'])} FAQ автоматаар бөглөгдлөө.",
+    }
+
 # -------------------------------------------------------------
 # 11. СИСТЕМИЙН ЭРҮҮЛ МЭНД БА ТҮЛХҮҮРҮҮД
 # -------------------------------------------------------------

@@ -420,80 +420,104 @@
         </button>
         <span id="mobile-active-tab-label" class="text-xs font-bold text-stone-700 truncate">Туршилтын утас</span>
       </div>
-      <nav id="main-nav-tabs" class="hidden lg:flex lg:flex-nowrap lg:overflow-x-auto scrollbar-none items-center gap-1 text-xs font-semibold mt-2 lg:mt-0 py-0.5">
+      <!-- 5-GROUP CLEAN PRIMARY NAV (Zero horizontal clutter) -->
+      <div id="primary-nav-groups" class="hidden lg:flex items-center gap-1.5 text-xs font-bold pb-1.5 border-b border-stone-200/70">
+        <button type="button" onclick="switchNavGroup('chat')" data-nav-group="chat" class="nav-group-btn px-3.5 py-2 rounded-xl bg-stone-900 text-white shadow-sm transition flex items-center gap-2">
+          <i class="fa-solid fa-comments text-[11px]"></i>
+          <span>Чат & Туршилт</span>
+        </button>
+        <button type="button" onclick="switchNavGroup('ops')" data-nav-group="ops" class="nav-group-btn px-3.5 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center gap-2">
+          <i class="fa-solid fa-clipboard-list text-[11px]"></i>
+          <span>Захиалга & Ажил</span>
+        </button>
+        <button type="button" onclick="switchNavGroup('pay')" data-nav-group="pay" class="nav-group-btn px-3.5 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center gap-2">
+          <i class="fa-solid fa-qrcode text-emerald-600 text-[11px]"></i>
+          <span>Төлбөр (QPay)</span>
+        </button>
+        <button type="button" onclick="switchNavGroup('growth')" data-nav-group="growth" class="nav-group-btn px-3.5 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center gap-2">
+          <i class="fa-solid fa-bolt text-amber-500 text-[11px]"></i>
+          <span>Автомат & Өсөлт</span>
+        </button>
+        <button type="button" onclick="switchNavGroup('settings')" data-nav-group="settings" class="nav-group-btn px-3.5 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 transition flex items-center gap-2">
+          <i class="fa-solid fa-gear text-stone-400 text-[11px]"></i>
+          <span>Тохиргоо</span>
+        </button>
+      </div>
+
+      <nav id="main-nav-tabs" class="hidden lg:flex lg:flex-wrap items-center gap-1.5 text-xs font-semibold mt-2 lg:mt-1.5 py-0.5">
         
-        <button onclick="switchTab('simulator')" id="tab-btn-simulator" class="tab-btn tab-btn-active px-3.5 py-2 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap shrink-0">
+        <button onclick="switchTab('simulator')" id="tab-btn-simulator" data-group="chat" class="tab-btn tab-btn-active px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0">
           <i class="fa-solid fa-mobile-screen-button text-emerald-700 text-xs"></i>
           <span>Туршилтын утас</span>
         </button>
 
-        <button onclick="switchTab('inbox')" id="tab-btn-inbox" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('inbox')" id="tab-btn-inbox" data-group="chat" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-comments text-stone-400 text-xs"></i>
           <span>Шууд чат</span>
         </button>
 
-        <button onclick="switchTab('leads')" id="tab-btn-leads" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('leads')" id="tab-btn-leads" data-group="ops" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-table-list text-stone-400 text-xs"></i>
           <span>Харилцагчийн сан</span>
         </button>
 
-        <button onclick="switchTab('fintech')" id="tab-btn-fintech" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('fintech')" id="tab-btn-fintech" data-group="pay" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-qrcode text-emerald-600 text-xs"></i>
           <span>Финтек & QPay</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-100 text-emerald-700">v2</span>
         </button>
 
-        <button onclick="switchTab('cargo')" id="tab-btn-cargo" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('cargo')" id="tab-btn-cargo" data-group="ops" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-box-open text-amber-600 text-xs"></i>
           <span>Карго & Агуулах</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-amber-100 text-amber-800">Баркод</span>
         </button>
 
-        <button onclick="switchTab('executive')" id="tab-btn-executive" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('executive')" id="tab-btn-executive" data-group="growth" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-chart-line text-indigo-600 text-xs"></i>
           <span>08:30 Эзний Тайлан</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-indigo-100 text-indigo-800">Telegram</span>
         </button>
 
-        <button onclick="switchTab('marketing')" id="tab-btn-marketing" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('marketing')" id="tab-btn-marketing" data-group="growth" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-bullhorn text-rose-600 text-xs"></i>
           <span>Маркетинг & Сэргээгч</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-rose-100 text-rose-800">1-Click</span>
         </button>
 
-        <button onclick="switchTab('automations')" id="tab-btn-automations" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('automations')" id="tab-btn-automations" data-group="growth" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-bolt text-amber-500 text-xs"></i>
           <span>Comment-to-DM & ROI</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-amber-100 text-amber-800">Автомат</span>
         </button>
 
-        <button onclick="switchTab('appointments')" id="tab-btn-appointments" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('appointments')" id="tab-btn-appointments" data-group="ops" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-calendar-check text-teal-600 text-xs"></i>
           <span>Цаг захиалга</span>
           <span class="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-teal-100 text-teal-800">Хуанли</span>
         </button>
 
-        <button onclick="switchTab('social')" id="tab-btn-social" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('social')" id="tab-btn-social" data-group="growth" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-pen-nib text-stone-400 text-xs"></i>
           <span>Нийтлэлийн бэлдэц</span>
         </button>
 
-        <button onclick="switchTab('knowledge')" id="tab-btn-knowledge" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
-          <i class="fa-solid fa-book-open text-stone-400 text-xs"></i>
+        <button onclick="switchTab('knowledge')" id="tab-btn-knowledge" data-group="settings" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-book-open text-emerald-600 text-xs"></i>
           <span>Байгууллагын мэдээлэл</span>
         </button>
 
-        <button onclick="switchTab('links')" id="tab-btn-links" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('client-api')" id="tab-btn-client-api" data-group="settings" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
+          <i class="fa-solid fa-key text-amber-500 text-xs"></i>
+          <span>AI Түлхүүр</span>
+        </button>
+
+        <button onclick="switchTab('links')" id="tab-btn-links" data-group="settings" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-credit-card text-stone-400 text-xs"></i>
           <span>Данс ба холбоос</span>
         </button>
 
-        <button onclick="switchTab('client-api')" id="tab-btn-client-api" class="tab-btn hidden px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
-          <i class="fa-solid fa-key text-stone-400 text-xs"></i>
-          <span>AI Түлхүүр</span>
-        </button>
-
-        <button onclick="switchTab('settings')" id="tab-btn-settings" class="tab-btn px-4 py-2 rounded-xl text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-2 whitespace-nowrap">
+        <button onclick="switchTab('settings')" id="tab-btn-settings" data-group="settings" class="tab-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 transition flex items-center gap-1.5 whitespace-nowrap">
           <i class="fa-solid fa-sliders text-stone-400 text-xs"></i>
           <span>Сувгийн тохиргоо</span>
         </button>
@@ -556,7 +580,7 @@
           </div>
 
           <!-- Interactive Quick Prompt Chips -->
-          <div id="sim-prompt-chips" class="px-3 py-2 bg-[#F5F2EB] border-b border-stone-200/80 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]">
+          <div id="sim-prompt-chips" class="px-3 py-2 bg-[#F5F2EB] border-b border-stone-200/80 flex flex-wrap items-center gap-1.5 text-[11px]">
             <button onclick="sendQuickPrompt('Үйлчилгээ, үнэ тариф ямар байна вэ?')" class="px-2.5 py-1 rounded-full bg-white hover:bg-emerald-50 text-stone-700 hover:text-emerald-800 border border-stone-200/80 hover:border-emerald-300 shadow-sm whitespace-nowrap transition">
               Үнэ лавлах
             </button>
@@ -1022,12 +1046,12 @@
             <p class="text-xs text-stone-500 mt-0.5">Гар утсаараа баркод сканнердахад харилцагчийн FB/Telegram руу ачаа ирсэн мэдэгдэл QPay төлбөртэйгээ секундэд очно.</p>
           </div>
 
-          <div class="flex items-center gap-2.5">
-            <a id="scanner-launch-link" href="/scanner" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-2 shadow-sm">
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a id="scanner-launch-link" href="/scanner" target="_blank" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-2 shadow-sm whitespace-nowrap shrink-0">
               <i class="fa-solid fa-barcode text-xs"></i>
               <span>Гар утасны Сканнер нээх ↗</span>
             </a>
-            <button onclick="openImportCargoModal()" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+            <button onclick="openImportCargoModal()" class="px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-200 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0">
               <i class="fa-solid fa-file-excel text-emerald-600 text-xs"></i>
               <span>Excel манифест оруулах</span>
             </button>
@@ -1970,6 +1994,40 @@
 
     <!-- ==================== TAB 6: KNOWLEDGE BASE ==================== -->
     <div id="tab-knowledge" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+      <!-- 1-Click AI Auto-Onboarding Card -->
+      <div class="glass-card rounded-3xl p-6 border border-emerald-200/80 bg-gradient-to-br from-emerald-50/60 to-white space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-stone-900 tracking-tight flex items-center gap-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-emerald-600"></i>
+              <span>1-Click AI Автомат Сургалт (10 секундэд бэлэн)</span>
+            </h2>
+            <p class="text-xs text-stone-500 mt-0.5">Үйлчлүүлэгчийн FB пост, үнийн жагсаалт эсвэл танилцуулгыг хуулж тавихад AI өөрөө салбар, үнэ, FAQ-г автоматаар бөглөнө.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="fillOnboardPreset('salon')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-stone-700 border border-stone-200 text-[11px] font-semibold transition">Гоо сайхан жишээ</button>
+            <button type="button" onclick="fillOnboardPreset('shop')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-stone-700 border border-stone-200 text-[11px] font-semibold transition">Дэлгүүр жишээ</button>
+            <button type="button" onclick="fillOnboardPreset('cargo')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-stone-700 border border-stone-200 text-[11px] font-semibold transition">Карго жишээ</button>
+          </div>
+        </div>
+
+        <textarea id="auto-onboard-input" rows="3" placeholder="Жишээ: Белла Гоо сайхны салон — Гелин будалт 45,000₮, арьс цэвэрлэгээ 65,000₮, сормуус суулгалт 55,000₮. Цагийн хуваарь 10:00-20:00. Хаяг: 13-р хороолол. Утас: 99112233" class="w-full bg-white border border-stone-200 rounded-2xl p-3 text-xs text-stone-900 focus:outline-none focus:border-emerald-600"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div id="auto-onboard-result" class="text-xs text-stone-500">Түүхий текстээ хийгээд товч дарна уу.</div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy-demo-link" type="button" onclick="copyCurrentDemoLink()" class="hidden px-3.5 py-2 rounded-xl bg-white hover:bg-stone-100 text-stone-800 border border-stone-200 text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-link text-emerald-600"></i>
+              <span>Демо линк хуулах</span>
+            </button>
+            <button id="btn-auto-onboard" type="button" onclick="runAutoOnboard()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition flex items-center gap-2">
+              <i class="fa-solid fa-bolt"></i>
+              <span>AI-аар автоматаар бөглөх</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="glass-card rounded-3xl p-6 border border-stone-200/80">
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/[0.08]">
           <div>
@@ -2815,6 +2873,55 @@
       card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
     }, { passive: true });
 
+    // 5-Group Clean Navigation Helper
+    const NAV_GROUP_DEFAULTS = {
+      chat: ['simulator', 'inbox'],
+      ops: ['leads', 'appointments', 'cargo'],
+      pay: ['fintech'],
+      growth: ['automations', 'marketing', 'executive', 'social'],
+      settings: ['knowledge', 'client-api', 'links', 'settings']
+    };
+
+    function syncNavGroups(tabId) {
+      let activeGroup = 'chat';
+      for (const [grp, tabs] of Object.entries(NAV_GROUP_DEFAULTS)) {
+        if (tabs.includes(tabId)) { activeGroup = grp; break; }
+      }
+      document.querySelectorAll('.nav-group-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-nav-group') === activeGroup;
+        btn.classList.toggle('bg-stone-900', isActive);
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('text-stone-600', !isActive);
+      });
+      // Desktop: show only sub-tabs belonging to activeGroup (respecting industry/role hidden flags)
+      let visibleCount = 0;
+      document.querySelectorAll('#main-nav-tabs .tab-btn').forEach(btn => {
+        const grp = btn.getAttribute('data-group');
+        const blockedByIndustry = btn.getAttribute('data-industry-hidden') === '1';
+        const blockedByRole = btn.getAttribute('data-role-hidden') === '1';
+        const shouldShow = (grp === activeGroup) && !blockedByIndustry && !blockedByRole;
+        btn.classList.toggle('hidden', !shouldShow);
+        if (shouldShow) visibleCount++;
+      });
+      const subBar = document.getElementById('main-nav-tabs');
+      if (subBar && window.innerWidth >= 1024) {
+        subBar.classList.toggle('lg:hidden', visibleCount <= 1);
+      }
+    }
+
+    function switchNavGroup(groupKey) {
+      const candidates = NAV_GROUP_DEFAULTS[groupKey] || ['simulator'];
+      for (const tabId of candidates) {
+        const btn = document.getElementById('tab-btn-' + tabId);
+        if (btn && btn.getAttribute('data-industry-hidden') !== '1' && btn.getAttribute('data-role-hidden') !== '1') {
+          switchTab(tabId);
+          return;
+        }
+      }
+      switchTab(candidates[0]);
+    }
+
     // Tab Switching
     function switchTab(tabId) {
       activeTabId = tabId;
@@ -2834,6 +2941,7 @@
         const mobileLabel = document.getElementById('mobile-active-tab-label');
         if (mobileLabel) mobileLabel.textContent = targetBtn.innerText.trim();
       }
+      syncNavGroups(tabId);
       // Auto-collapse mobile drawer after tab selection
       const nav = document.getElementById('main-nav-tabs');
       if (nav && window.innerWidth < 1024 && !nav.classList.contains('hidden')) {
@@ -2908,9 +3016,126 @@
       return 'general';
     }
 
+    function applyIndustryTabVisibility(cat) {
+      const toggleTab = (id, show) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.setAttribute('data-industry-hidden', show ? '0' : '1');
+          el.classList.toggle('hidden', !show);
+        }
+      };
+
+      const isCargo = (cat === 'cargo');
+      const isGeneral = (cat === 'general');
+      const isAppointmentBiz = ['salon', 'clinic', 'restaurant', 'realestate', 'course', 'general'].includes(cat);
+      const isMarketingBiz = ['shop', 'salon', 'clinic', 'course', 'entertainment', 'general'].includes(cat);
+
+      toggleTab('tab-btn-cargo', isCargo || isGeneral);
+      toggleTab('tab-btn-appointments', isAppointmentBiz);
+      toggleTab('tab-btn-automations', isMarketingBiz);
+      toggleTab('tab-btn-marketing', isMarketingBiz);
+
+      // Хэрэв нуугдсан таб дээр байсан бол үндсэн цэс рүү шилжүүлнэ
+      const checks = [
+        ['tab-cargo', isCargo || isGeneral],
+        ['tab-appointments', isAppointmentBiz],
+        ['tab-automations', isMarketingBiz],
+        ['tab-marketing', isMarketingBiz]
+      ];
+      for (const [panelId, visible] of checks) {
+        const panel = document.getElementById(panelId);
+        if (!visible && panel && !panel.classList.contains('hidden')) {
+          if (typeof switchTab === 'function') switchTab('simulator');
+          return;
+        }
+      }
+      syncNavGroups(activeTabId || 'simulator');
+    }
+
+    let lastDemoPath = '';
+
+    function fillOnboardPreset(type) {
+      const box = document.getElementById('auto-onboard-input');
+      if (!box) return;
+      const presets = {
+        salon: 'Белла Гоо Сайхны Салон — Гелин будалт 45,000₮, Арьс гүн цэвэрлэгээ 65,000₮, Сормуус суулгалт 55,000₮, Хөмсөг шивээс 120,000₮. Цагийн хуваарь 10:00-20:00. Хаяг: БЗД 13-р хороолол. Утас: 99112233',
+        shop: 'Номин Онлайн Дэлгүүр — Өвлийн куртка 185,000₮, Ноолууран цамц 220,000₮, Арьсан цүнх 145,000₮. УБ дотор хүргэлт үнэгүй. Цагийн хуваарь 09:00-21:00. Утас: 88114455',
+        cargo: 'Гэрэгэ Карго — Эрээнээс УБ 1 кг 4,500₮, Бээжингээс УБ 1 кг 7,500₮, Яаралтай хүргэлт 15,000₮. 10 кг-аас дээш 10% хөнгөлөлттэй. Цагийн хуваарь 10:00-19:00. Утас: 99008877'
+      };
+      box.value = presets[type] || '';
+      box.focus();
+    }
+
+    async function runAutoOnboard() {
+      const inputEl = document.getElementById('auto-onboard-input');
+      const btn = document.getElementById('btn-auto-onboard');
+      const resultEl = document.getElementById('auto-onboard-result');
+      const demoBtn = document.getElementById('btn-copy-demo-link');
+      const rawText = (inputEl ? inputEl.value : '').trim();
+
+      if (rawText.length < 5) {
+        showToast('Бизнесийн мэдээлэл эсвэл үнийн жагсаалтаа оруулна уу.', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>AI боловсруулж байна...</span>';
+      try {
+        const res = await fetch('/api/knowledge/auto-onboard?page_id=' + encodeURIComponent(activePageId), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ raw_text: rawText })
+        });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'success') {
+          showToast(data.detail || data.message || 'Автомат бөглөлт амжилтгүй боллоо', 'error');
+          return;
+        }
+
+        const kb = data.knowledge || {};
+        if (document.getElementById('kb-name')) document.getElementById('kb-name').value = (kb.company && kb.company.name) || '';
+        if (document.getElementById('kb-phone')) document.getElementById('kb-phone').value = (kb.company && (kb.company.phone || kb.company.working_hours)) || '';
+        if (document.getElementById('kb-desc')) document.getElementById('kb-desc').value = (kb.company && kb.company.description) || '';
+        if (document.getElementById('kb-services')) {
+          document.getElementById('kb-services').value = (kb.services || [])
+            .map(s => `${s.name || ''} | ${s.price || s.episodes || ''} | ${s.description || s.status || ''}`)
+            .join('\n');
+        }
+        if (document.getElementById('kb-faqs')) {
+          document.getElementById('kb-faqs').value = (kb.faqs || [])
+            .map(f => `${f.question || f.q || ''} -> ${f.answer || f.a || ''}`)
+            .join('\n');
+        }
+
+        lastDemoPath = data.demo_path || '/';
+        if (demoBtn) demoBtn.classList.remove('hidden');
+        const modeLabel = data.mode === 'gemini' ? 'Gemini AI' : 'Ухаалаг задаргаа';
+        if (resultEl) {
+          resultEl.innerHTML = `<span class="text-emerald-700 font-bold">✅ ${data.message}</span> <span class="text-stone-400">(${modeLabel} · ${data.category})</span>`;
+        }
+        showToast(data.message || 'Амжилттай бөглөгдлөө!');
+        if (typeof loadPages === 'function') await loadPages();
+      } catch (err) {
+        showToast('Сүлжээний алдаа: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-bolt"></i> <span>AI-аар автоматаар бөглөх</span>';
+      }
+    }
+
+    function copyCurrentDemoLink() {
+      const url = window.location.origin + (lastDemoPath || '/');
+      navigator.clipboard.writeText(url).then(() => {
+        showToast('Демо линк хуулагдлаа: ' + url);
+      }).catch(() => {
+        showToast('Линк: ' + url);
+      });
+    }
+
     function renderIndustryWorkspace(p) {
       const cat = getStationCategory(p);
       currentStationCategory = cat;
+      applyIndustryTabVisibility(cat);
       const titleEl = document.getElementById('industry-workspace-title');
       const subEl = document.getElementById('industry-workspace-sub');
       const badgeEl = document.getElementById('industry-icon-badge');
@@ -4783,11 +5008,11 @@
         agencyContainer.classList.remove('hidden');
         clientContainer.classList.add('hidden');
         
-        tabLinks.classList.remove('hidden');
-        tabSettings.classList.remove('hidden');
-        tabSocial.classList.remove('hidden');
-        tabClientApi.classList.add('hidden');
+        [tabLinks, tabSettings, tabSocial, tabClientApi].forEach(el => {
+          if (el) { el.setAttribute('data-role-hidden', '0'); el.classList.remove('hidden'); }
+        });
         btnExport.classList.remove('hidden');
+        syncNavGroups(activeTabId || 'simulator');
       } else {
         // Client Role: Бүх бусад хуудасны өгөгдлийг нууна
         roleBadge.innerText = `🏢 ${user.page_name || 'Харилцагч'}`;
@@ -4797,10 +5022,11 @@
         clientBrandDisplay.innerText = user.page_name || 'Миний Хуудас';
 
         // Админы эмзэг табуудыг бүрэн хаана
-        tabLinks.classList.add('hidden');
-        tabSettings.classList.add('hidden');
-        tabSocial.classList.add('hidden');
-        tabClientApi.classList.remove('hidden');
+        [tabLinks, tabSettings, tabSocial].forEach(el => {
+          if (el) { el.setAttribute('data-role-hidden', '1'); el.classList.add('hidden'); }
+        });
+        if (tabClientApi) { tabClientApi.setAttribute('data-role-hidden', '0'); tabClientApi.classList.remove('hidden'); }
+        syncNavGroups(activeTabId || 'simulator');
 
         activePageId = user.page_id;
       }
