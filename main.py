@@ -550,6 +550,14 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 target_page_id = str(recipient_id or entry_page_id or database.DEFAULT_PAGE_ID)
                 page_obj = database.get_page(target_page_id)
 
+                # Serverless (Vercel) cold-start support: if META_PAGE_ID is explicitly configured
+                # in environment variables, map its inbound events cleanly to the default page row
+                # while still rejecting arbitrary unknown pages (preserving P1-06 tenant isolation).
+                configured_meta_page_id = (os.getenv("META_PAGE_ID") or "").strip()
+                if not page_obj and configured_meta_page_id and target_page_id == configured_meta_page_id:
+                    target_page_id = database.DEFAULT_PAGE_ID
+                    page_obj = database.get_page(target_page_id)
+
                 # The tenant must exist before anything is written against it.
                 #
                 # `messages.page_id`, `session_states.page_id` and the other tenant columns
@@ -641,9 +649,15 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     )
                     reply_text = result.get("reply", "")
                     if reply_text:
-                        background_tasks.add_task(send_meta_message, sender_id, reply_text, page_token)
+                        if os.getenv("VERCEL"):
+                            await send_meta_message(sender_id, reply_text, page_token)
+                        else:
+                            background_tasks.add_task(send_meta_message, sender_id, reply_text, page_token)
                     if result.get("registered") and result.get("reg_info"):
-                        background_tasks.add_task(notify_manager_telegram, result["reg_info"])
+                        if os.getenv("VERCEL"):
+                            await notify_manager_telegram(result["reg_info"])
+                        else:
+                            background_tasks.add_task(notify_manager_telegram, result["reg_info"])
 
             for change in entry.get("changes", []):
                 field = change.get("field")
