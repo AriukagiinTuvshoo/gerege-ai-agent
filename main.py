@@ -36,7 +36,7 @@ from core import login_identity as core_login_identity
 from core import secret_guard as core_secret_guard
 from core.pinned_http import download_remote_image
 from core.monitoring import telemetry
-from routers import system_router, automation_router
+from routers import system_router, automation_router, office_router
 
 load_dotenv(override=True)
 
@@ -164,6 +164,7 @@ app = FastAPI(
 
 app.include_router(system_router.router)
 app.include_router(automation_router.router)
+app.include_router(office_router.router)
 
 @app.middleware("http")
 async def telemetry_and_error_tracking_middleware(request: Request, call_next):
@@ -193,6 +194,11 @@ async def telemetry_and_error_tracking_middleware(request: Request, call_next):
             request.method, request.url.path, req_id, type(exc).__name__,
             exc_info=exc,
         )
+        try:
+            office_router.publish_office_event("error", "GEREGE AI request failed",
+                                               "Review the server request log for the recorded request ID.")
+        except Exception:
+            logger.warning("Office error event could not be queued")
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error", "request_id": req_id},
@@ -1651,6 +1657,12 @@ async def toggle_human_takeover(sender_id: str, payload: Dict[str, Any], request
         resource_type="session",
         resource_id=str(sender_id),
     )
+    if takeover:
+        try:
+            office_router.publish_office_event("escalation", "Customer requested an operator",
+                                               "Review the customer conversation in GEREGE AI.")
+        except Exception:
+            logger.warning("Office escalation event could not be queued")
     return {"status": "success", "page_id": str(target_page), "is_human_takeover": takeover}
 
 
