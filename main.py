@@ -36,7 +36,7 @@ from core import login_identity as core_login_identity
 from core import secret_guard as core_secret_guard
 from core.pinned_http import download_remote_image
 from core.monitoring import telemetry
-from routers import system_router, automation_router
+from routers import system_router, automation_router, copilot_router
 
 load_dotenv(override=True)
 
@@ -136,7 +136,11 @@ async def lifespan(app: FastAPI):
     core_secret_guard.validate_production_secrets()
 
     scheduler_task = None
-    INLINE_SCHEDULER_STARTED = os.getenv("DISABLE_INLINE_SCHEDULER", "0") != "1"
+    _disable_sched_env = os.getenv("DISABLE_INLINE_SCHEDULER")
+    if _disable_sched_env is None and os.getenv("VERCEL"):
+        INLINE_SCHEDULER_STARTED = False
+    else:
+        INLINE_SCHEDULER_STARTED = (_disable_sched_env or "0") != "1"
     if INLINE_SCHEDULER_STARTED:
         scheduler_task = asyncio.create_task(executive_scheduler_loop())
     yield
@@ -164,6 +168,7 @@ app = FastAPI(
 
 app.include_router(system_router.router)
 app.include_router(automation_router.router)
+app.include_router(copilot_router.router)
 
 @app.middleware("http")
 async def telemetry_and_error_tracking_middleware(request: Request, call_next):
@@ -250,6 +255,21 @@ _WEBHOOK_DEDUP_TTL_SECONDS = 14 * 24 * 60 * 60
 # -------------------------------------------------------------
 # 1. ТУСЛАХ ИЛГЭЭГЧҮҮД (Meta, Telegram, Manager Notification)
 # -------------------------------------------------------------
+async def _dispatch_webhook_task(background_tasks: BackgroundTasks, fn, *args):
+    """On Vercel serverless, await outbound webhook replies before returning so Lambda freeze cannot drop messages."""
+    if os.getenv("VERCEL"):
+        try:
+            await fn(*args)
+        except Exception as exc:
+            logger.error(
+                "Serverless webhook task %s failed: %s",
+                getattr(fn, "__name__", "task"),
+                type(exc).__name__,
+            )
+    else:
+        background_tasks.add_task(fn, *args)
+
+
 async def send_meta_message(recipient_id: str, text: str, page_token: Optional[str] = None):
     """Facebook Messenger / Instagram Direct руу тухайн хуудасны токеноор хариу илгээх"""
     token = page_token or os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
@@ -641,9 +661,9 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     )
                     reply_text = result.get("reply", "")
                     if reply_text:
-                        background_tasks.add_task(send_meta_message, sender_id, reply_text, page_token)
+                        await _dispatch_webhook_task(background_tasks, send_meta_message, sender_id, reply_text, page_token)
                     if result.get("registered") and result.get("reg_info"):
-                        background_tasks.add_task(notify_manager_telegram, result["reg_info"])
+                        await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
 
             for change in entry.get("changes", []):
                 field = change.get("field")
@@ -651,7 +671,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     target_page_id = str(entry_page_id or database.DEFAULT_PAGE_ID)
                     page_obj = database.get_page(target_page_id)
                     page_token = page_obj.get("page_access_token") if page_obj else os.getenv("META_PAGE_ACCESS_TOKEN", "")
-                    background_tasks.add_task(process_meta_comment_event, target_page_id, change, page_token)
+                    await _dispatch_webhook_task(background_tasks, process_meta_comment_event, target_page_id, change, page_token)
 
         return Response(content="EVENT_RECEIVED", status_code=200)
     except Exception as e:
@@ -833,7 +853,7 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
                     page_id=target_page_id
                 )
                 if owner_reply:
-                    background_tasks.add_task(send_telegram_message, chat_id, owner_reply, target_page_id)
+                    await _dispatch_webhook_task(background_tasks, send_telegram_message, chat_id, owner_reply, target_page_id)
                     return {"status": "ok", "mode": "owner_command"}
 
             # 2. Энгийн харилцагчийн AI чатбот хариу (Текст болон Дуут зурвас)
@@ -848,9 +868,9 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
             )
             reply_text = result.get("reply", "")
             if reply_text:
-                background_tasks.add_task(send_telegram_message, chat_id, reply_text, target_page_id)
+                await _dispatch_webhook_task(background_tasks, send_telegram_message, chat_id, reply_text, target_page_id)
             if result.get("registered") and result.get("reg_info"):
-                background_tasks.add_task(notify_manager_telegram, result["reg_info"], target_page_id)
+                await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
                 
         return {"status": "ok"}
     except Exception as e:
@@ -982,7 +1002,7 @@ async def manychat_webhook_endpoint(request: Request, background_tasks: Backgrou
     reply_text = result.get("reply", "Сайн байна уу? Танд хэрхэн туслах вэ?")
 
     if result.get("registered") and result.get("reg_info"):
-        background_tasks.add_task(notify_manager_telegram, result["reg_info"])
+        await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
 
     return JSONResponse({
         "version": "v2",

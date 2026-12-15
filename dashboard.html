@@ -662,7 +662,11 @@
               </p>
             </div>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button onclick="switchTab('settings')" class="btn-action-emerald px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
+                <i class="fa-brands fa-facebook text-xs"></i>
+                <span>⚡ FB Page Холбох</span>
+              </button>
               <button onclick="openGoogleSheetsModal()" class="btn-action-secondary px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
                 <i class="fa-solid fa-table-cells text-emerald-700 text-xs"></i>
                 <span>Хүснэгтүүд удирдах</span>
@@ -797,14 +801,23 @@
       
       <!-- Session List (4 cols) -->
       <div class="lg:col-span-4 glass-card rounded-3xl flex flex-col overflow-hidden border border-stone-200/80">
-        <div class="p-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+        <div class="p-4 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <i class="fa-solid fa-inbox text-indigo-700 text-sm"></i>
             <h2 class="text-xs font-extrabold uppercase tracking-wider text-stone-900">Идэвхтэй Чат</h2>
           </div>
-          <button onclick="loadSessions()" class="w-7 h-7 rounded-lg bg-stone-100/70 hover:bg-white/[0.1] text-stone-500 hover:text-white flex items-center justify-center transition" title="Шинэчлэх">
-            <i class="fa-solid fa-rotate text-xs"></i>
-          </button>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-triage-filter" type="button" onclick="toggleUrgentTriage()" class="px-2.5 py-1.5 min-h-[34px] rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition flex items-center gap-1" title="AI-аар хамгийн яаралтай 5 чатыг ялгах">
+              <span>🔥 Яаралтай 5</span>
+            </button>
+            <button onclick="loadSessions()" class="w-8 h-8 rounded-lg bg-stone-100/70 hover:bg-stone-200 text-stone-600 hover:text-stone-900 flex items-center justify-center transition" title="Шинэчлэх">
+              <i class="fa-solid fa-rotate text-xs"></i>
+            </button>
+          </div>
+        </div>
+        <div id="triage-summary-bar" class="hidden px-4 py-2 bg-amber-50/80 border-b border-amber-200/70 text-[11px] text-amber-900 font-semibold flex items-center justify-between">
+          <span id="triage-summary-text">Яаралтай чатууд шүүгдлээ</span>
+          <span id="triage-24h-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-white border border-amber-200"></span>
         </div>
         <div id="sessions-list" class="flex-1 overflow-y-auto divide-y divide-stone-100 scrollbar-thin"></div>
       </div>
@@ -832,6 +845,16 @@
             <i class="fa-regular fa-comments text-3xl mb-2 block opacity-40"></i>
             Зүүн баганаас харилцагчийг сонгож түүхийг харна уу.
           </div>
+        </div>
+
+        <!-- 1-Click AI Draft & Quick Reply Chips -->
+        <div id="inbox-copilot-bar" class="px-3.5 py-2 bg-stone-50/90 border-t border-stone-200/80 flex items-center gap-1.5 overflow-x-auto scrollbar-none text-[11px]">
+          <button type="button" onclick="draftInboxReplyWithAI()" class="px-3 py-1.5 min-h-[34px] rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold whitespace-nowrap transition flex items-center gap-1.5 shrink-0">
+            <span>✨ AI Хариу Ноороглох</span>
+          </button>
+          <button type="button" data-quick-reply="Баярлалаа, таны мэдээллийг бүртгэж авлаа ✅" onclick="applyQuickInboxReply(this.dataset.quickReply)" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-stone-700 border border-stone-200 whitespace-nowrap transition shrink-0">Бүртгэж авлаа ✅</button>
+          <button type="button" data-quick-reply="Та 'QPay төлбөр төлье' гэж бичээд 1 секундэд автоматаар төлөх боломжтой 💳" onclick="applyQuickInboxReply(this.dataset.quickReply)" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-stone-700 border border-stone-200 whitespace-nowrap transition shrink-0">QPay илгээх 💳</button>
+          <button type="button" data-quick-reply="Манай менежер тантай шууд холбогдлоо, танд юугаар туслах вэ? 👤" onclick="applyQuickInboxReply(this.dataset.quickReply)" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-stone-700 border border-stone-200 whitespace-nowrap transition shrink-0">Менежер холбогдлоо 👤</button>
         </div>
 
         <form id="inbox-reply-form" onsubmit="handleManagerSend(event)" class="p-3.5 bg-white border-t border-stone-200 flex items-center gap-2">
@@ -1791,7 +1814,7 @@
             <div class="space-y-1 mb-6">
               <span class="text-[10px] text-stone-400 uppercase font-semibold tracking-wider">Дансны дугаар</span>
               <div id="social-card-acc" class="text-xl font-mono font-extrabold text-white tracking-widest">
-                9700 1500 2815 1166 28
+                5000 0000 00
               </div>
             </div>
 
@@ -1811,9 +1834,69 @@
       </div>
     </div>
 
-    <!-- ==================== TAB: COMMENT-TO-DM & ROI (NOFLOW) ==================== -->
+    <!-- ==================== TAB: COMMENT-TO-DM & ROI (NOFLOW + AI COPILOT) ==================== -->
     <div id="tab-automations" class="tab-content hidden space-y-6">
-      <!-- ROI & Хэмнэсэн Цаг KPI Картууд -->
+      <!-- AI COPILOT: 1-MINUTE NATURAL-LANGUAGE AUTOMATION BUILDER -->
+      <div class="glass-card atelier-hero-card rounded-3xl p-6 border border-emerald-200/80 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              Гэрэгэ AI Копилот (1-Минут Автоматжуулалт)
+            </div>
+            <h2 class="font-editorial text-2xl sm:text-3xl text-stone-900">Энгийн үгээр хэлээд Facebook &amp; IG бот бүтээх</h2>
+            <p class="text-xs text-stone-600 mt-0.5">Хайрцаг зөөж угсрах шаардлагагүй — юу хийлгэхээ бичихэд AI дүрэм зохиогоод худалдан авагчаар туршиж харуулна.</p>
+          </div>
+          <a id="copilot-csv-export-link" href="/api/copilot/insights?format=csv" target="_blank" class="btn-action-secondary px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 shrink-0">
+            <i class="fa-solid fa-file-csv text-emerald-700"></i>
+            <span>Асуултуудыг Excel/CSV татах</span>
+          </a>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <button type="button" data-prompt="Шинэ пост дээр &quot;үнэ&quot;, &quot;тариф&quot; гэж бичсэн хүнд үнийн мэдээлэл DM явуулаад утсыг нь асуу" onclick="fillCopilotPrompt(this.dataset.prompt)" class="px-3 py-1.5 rounded-full bg-stone-100 hover:bg-emerald-50 text-stone-800 border border-stone-200 transition">💡 &quot;Үнэ&quot; коммент → DM + утас асуух</button>
+          <button type="button" data-prompt="&quot;захиалах&quot;, &quot;авъя&quot; гэж бичвэл QPay шуурхай төлбөр ба захиалгын заавар DM илгээ" onclick="fillCopilotPrompt(this.dataset.prompt)" class="px-3 py-1.5 rounded-full bg-stone-100 hover:bg-emerald-50 text-stone-800 border border-stone-200 transition">💳 &quot;Захиалах&quot; → QPay заавар</button>
+          <button type="button" data-prompt="&quot;хаяг&quot;, &quot;байршил&quot; гэж асуусан хүнд салбарын хаяг болон цагийн хуваарь илгээ" onclick="fillCopilotPrompt(this.dataset.prompt)" class="px-3 py-1.5 rounded-full bg-stone-100 hover:bg-emerald-50 text-stone-800 border border-stone-200 transition">📍 &quot;Хаяг&quot; → Салбар ба цаг</button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="copilot-prompt-input" type="text" placeholder="Жишээ: Пост дээр &quot;үнэ&quot; гэж коммент бичсэн хүнд үнийн жагсаалт явуулаад утсыг нь асуу..." class="flex-1 min-h-[44px] bg-white border border-stone-200 rounded-xl px-4 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-700">
+          <button id="btn-copilot-preview" type="button" onclick="runCopilotBuildAutomation(false)" class="btn-action-primary min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
+            <span>✨ AI-аар Бэлдэх (Preview)</span>
+          </button>
+        </div>
+
+        <div id="copilot-preview-card" class="hidden p-4 rounded-2xl bg-stone-50 border border-emerald-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span id="copilot-preview-name" class="font-extrabold text-stone-900"></span>
+            <span id="copilot-preview-keywords" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold"></span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            <div class="p-3 rounded-xl bg-white border border-stone-200">
+              <div class="text-[10px] font-bold uppercase text-stone-500 mb-1">1. Худалдан авагчийн коммент</div>
+              <div id="copilot-sim-comment" class="text-stone-800 font-medium"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-stone-200">
+              <div class="text-[10px] font-bold uppercase text-stone-500 mb-1">2. Нийтийн хариу (Comment)</div>
+              <div id="copilot-sim-public" class="text-stone-800"></div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
+              <div class="text-[10px] font-bold uppercase text-emerald-800 mb-1">3. Хувийн чат (Messenger DM)</div>
+              <div id="copilot-sim-dm" class="text-stone-900 font-medium"></div>
+            </div>
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="document.getElementById('copilot-preview-card').classList.add('hidden')" class="btn-action-secondary px-4 py-2 rounded-xl text-xs">Болих</button>
+            <button id="btn-copilot-publish" type="button" onclick="runCopilotBuildAutomation(true)" class="btn-action-emerald px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-check"></i>
+              <span>✅ Баталж Идэвхжүүлэх</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div class="glass-card rounded-2xl p-5 border border-stone-200/80">
           <span class="text-xs font-semibold text-stone-500 uppercase tracking-wider">Хэмнэсэн Цаг</span>
@@ -1888,6 +1971,29 @@
           </div>
         </div>
       </div>
+
+      <!-- Topic Insights & Content Recommender -->
+      <div class="glass-card rounded-3xl p-6 border border-stone-200/80 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-stone-900 flex items-center gap-2">
+              <i class="fa-solid fa-lightbulb text-amber-600"></i>
+              <span>Харилцагчдын Их Асуудаг Сэдэв &amp; Дараагийн Контент Зөвлөх</span>
+            </h2>
+            <p class="text-xs text-stone-600">Чат болон сэтгэгдлээс автоматаар бүлэглэсэн шинжилгээ</p>
+          </div>
+          <span id="insights-total-badge" class="px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-mono font-bold">0 асуулт</span>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div id="copilot-topics-list" class="lg:col-span-7 space-y-2 text-xs">
+            <p class="text-stone-500">Анализ уншиж байна...</p>
+          </div>
+          <div class="lg:col-span-5 p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-2">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-stone-700">Дараагийн 3 Контент &amp; DM санаа</div>
+            <ul id="copilot-content-ideas" class="space-y-2 text-xs text-stone-800"></ul>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ==================== TAB 5: GROUP LINKS & BANK HUB ==================== -->
@@ -1896,10 +2002,10 @@
         <div class="flex items-center justify-between mb-6 pb-4 border-b border-white/[0.08]">
           <div>
             <h2 class="text-lg font-extrabold text-stone-900 tracking-tight flex items-center gap-2">
-              <i class="fa-solid fa-building-columns text-stone-300"></i>
+              <i class="fa-solid fa-building-columns text-stone-600"></i>
               <span>Данс ба холбоос тохируулах</span>
             </h2>
-            <p id="links-page-subtitle" class="text-xs text-stone-400 mt-0.5">Сонгосон салбарын холбоосууд</p>
+            <p id="links-page-subtitle" class="text-xs text-stone-600 mt-0.5">Сонгосон салбарын холбоосууд</p>
           </div>
         </div>
 
@@ -1915,7 +2021,7 @@
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Telegram групп холбоос:</label>
                 <div class="relative">
                   <input id="input-telegram-link" type="url" placeholder="https://t.me/..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono placeholder-stone-600 focus:outline-none focus:border-stone-500">
-                  <a id="btn-test-tg" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-100/70 hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
+                  <a id="btn-test-tg" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-200/80 hover:bg-stone-300 text-[10px] text-stone-800 font-semibold transition">Шалгах</a>
                 </div>
               </div>
 
@@ -1923,7 +2029,7 @@
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Facebook групп холбоос:</label>
                 <div class="relative">
                   <input id="input-facebook-link" type="url" placeholder="https://www.facebook.com/groups/..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 font-mono placeholder-stone-600 focus:outline-none focus:border-stone-500">
-                  <a id="btn-test-fb" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-100/70 hover:bg-white/[0.12] text-[10px] text-stone-300 font-semibold transition">Шалгах</a>
+                  <a id="btn-test-fb" href="#" target="_blank" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded bg-stone-200/80 hover:bg-stone-300 text-[10px] text-stone-800 font-semibold transition">Шалгах</a>
                 </div>
               </div>
             </div>
@@ -1948,7 +2054,7 @@
 
               <div>
                 <label class="text-stone-700 block mb-1 text-xs font-semibold">Хүлээн авагчийн нэр:</label>
-                <input id="input-account-name" type="text" value="TUVSHINTULGA" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-500">
+                <input id="input-account-name" type="text" value="" placeholder="Хүлээн авагчийн нэр" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3.5 py-2.5 text-xs text-stone-900 focus:outline-none focus:border-emerald-500">
               </div>
 
               <div>
@@ -2018,11 +2124,80 @@
       </div>
     </div>
 
-    <!-- ==================== TAB 7: CHANNEL SETTINGS ==================== -->
-    <div id="tab-settings" class="tab-content hidden max-w-3xl mx-auto space-y-6">
+    <!-- ==================== TAB 7: CHANNEL SETTINGS & 1-CLICK FB WIZARD ==================== -->
+    <div id="tab-settings" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+      <!-- 1-CLICK FACEBOOK PAGE & MASTER BOT WIZARD -->
+      <div class="glass-card atelier-hero-card rounded-3xl p-6 border border-emerald-200/80 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-stone-200/80">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider text-emerald-900 mb-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              30 Секундэд Бодит Ажиллагаанд Оруулах
+            </div>
+            <h2 class="font-editorial text-2xl sm:text-3xl text-stone-900">Facebook Page Холбогч &amp; Мастер Бот Шидтэн</h2>
+            <p class="text-xs text-stone-600 mt-0.5">FB Page Token-оо хуулж таниулаад, 1 товшилтоор мэдлэгийн сан + Comment-to-DM + Webhook бүгдийг холбоно.</p>
+          </div>
+          <button id="btn-verify-fb-doctor" type="button" onclick="runFacebookDoctor()" class="btn-action-primary min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shrink-0">
+            <i class="fa-solid fa-stethoscope text-emerald-400"></i>
+            <span>🩺 Бот &amp; FB Холболт Шалгах</span>
+          </button>
+        </div>
+
+        <!-- Step 1: Token Inspect & 1-Click Connect -->
+        <div class="p-4 rounded-2xl bg-stone-50/90 border border-stone-200/80 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-stone-900">Алхам 1. Facebook Page Access Token-оор Автомат Таних</span>
+            <a href="https://developers.facebook.com/tools/explorer/" target="_blank" class="text-[11px] font-semibold text-emerald-700 hover:underline">Graph API Explorer нээх ↗</a>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="wizard-fb-token" type="password" placeholder="EAA... Facebook Page (эсвэл User) Token-оо энд paste хийнэ үү" class="flex-1 min-h-[44px] bg-white border border-stone-200 rounded-xl px-3.5 py-2.5 text-stone-900 font-mono text-xs focus:outline-none focus:border-emerald-700">
+            <button id="btn-inspect-fb-token" type="button" onclick="inspectFacebookTokenWizard()" class="btn-action-secondary min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-magnifying-glass text-emerald-700"></i>
+              <span>🔍 FB Page Таних</span>
+            </button>
+          </div>
+          <div id="wizard-detected-pages" class="hidden space-y-2 pt-1"></div>
+          <details class="text-[11px] text-stone-600 pt-1">
+            <summary class="cursor-pointer font-semibold text-stone-800 hover:text-emerald-800">❓ FB Page Token хаанаас 20 секундэд авах вэ? (Заавар)</summary>
+            <ol class="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
+              <li><b>Graph API Explorer</b> руу орж → баруун талаас өөрийн App болон <b>User or Page</b> хэсгээс тухайн Facebook хуудсаа (Page) сонгоно.</li>
+              <li>Зөвшөөрөл: <code class="font-mono bg-stone-200/70 px-1 rounded">pages_messaging</code>, <code class="font-mono bg-stone-200/70 px-1 rounded">pages_manage_metadata</code>, <code class="font-mono bg-stone-200/70 px-1 rounded">pages_read_engagement</code> өгч <b>Generate Access Token</b> дарна.</li>
+              <li>Гарсан <code class="font-mono">EAA...</code> токеноо дээр paste хийгээд <b>«🔍 FB Page Таних»</b> → <b>«⚡ Холбоод Мастер Бот Болгох»</b> дарна уу.</li>
+            </ol>
+          </details>
+        </div>
+
+        <!-- Step 2: 1-Click Master Bot Bootstrapper -->
+        <div class="p-4 rounded-2xl bg-stone-50/90 border border-stone-200/80 space-y-3 text-xs">
+          <div class="font-extrabold text-stone-900">Алхам 2. Одоогийн салбарыг 10 секундэд «Мастер Бот» болгох</div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <select id="wizard-category" class="sm:col-span-3 min-h-[44px] bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900">
+              <option value="general">Ерөнхий бизнес</option>
+              <option value="shop">Дэлгүүр / Худалдаа</option>
+              <option value="cargo">Карго / Тээвэр</option>
+              <option value="salon">Гоо сайхан / Салон</option>
+              <option value="clinic">Эмнэлэг / Шүд</option>
+            </select>
+            <input id="wizard-business-brief" type="text" placeholder="Бизнесийн товч тайлбар (жнь: Солонгос гоо сайхны бэлэн бараа, үнэ 35k-120k, хот дотор хүргэлттэй)" class="sm:col-span-6 min-h-[44px] bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-xs text-stone-900">
+            <button id="btn-bootstrap-master-bot" type="button" onclick="bootstrapMasterBotWizard()" class="sm:col-span-3 btn-action-emerald min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>🚀 Мастер Бот Бэлдэх</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 3: 7-Point Live Doctor Results -->
+        <div id="wizard-doctor-panel" class="hidden p-4 rounded-2xl bg-white border border-stone-200 space-y-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-stone-900">7-Цэгийн Бот &amp; FB Холболтын Оношилгоо</span>
+            <span id="wizard-doctor-score" class="px-3 py-1 rounded-full font-mono text-xs font-extrabold bg-emerald-100 text-emerald-900">0%</span>
+          </div>
+          <div id="wizard-doctor-checks" class="space-y-2"></div>
+        </div>
+      </div>
+
       <div class="glass-card rounded-3xl p-6 border border-stone-200/80">
         <h2 class="text-lg font-extrabold text-stone-900 tracking-tight mb-4 flex items-center gap-2">
-          <i class="fa-solid fa-sliders text-stone-400"></i>
+          <i class="fa-solid fa-sliders text-stone-600"></i>
           <span>Сувгийн холболт ба тохиргоо</span>
         </h2>
 
@@ -2097,15 +2272,15 @@
       <div class="glass-card rounded-3xl p-6 sm:p-8 border border-stone-200/80 space-y-6">
         <div class="flex items-center justify-between pb-4 border-b border-white/[0.08]">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-2xl bg-stone-100/70 text-stone-200 flex items-center justify-center text-lg">
+            <div class="w-10 h-10 rounded-2xl bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center text-lg">
               <i class="fa-solid fa-key"></i>
             </div>
             <div>
               <h2 class="text-base font-extrabold text-stone-900 tracking-tight">Хиймэл оюуны түлхүүр ба хэрэглээ</h2>
-              <p class="text-xs text-stone-400">Та өөрийн Gemini API түлхүүрийг холбож хязгааргүй ашиглах боломжтой</p>
+              <p class="text-xs text-stone-600">Та өөрийн Gemini API түлхүүрийг холбож хязгааргүй ашиглах боломжтой</p>
             </div>
           </div>
-          <span id="client-quota-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+          <span id="client-quota-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-800 border border-amber-500/25">
             Үндсэн эрх
           </span>
         </div>
@@ -2113,7 +2288,7 @@
         <!-- Token Usage Meter -->
         <div class="p-5 rounded-2xl bg-stone-100/70 border border-stone-200/60 space-y-3">
           <div class="flex justify-between items-center text-xs">
-            <span class="font-bold text-stone-300">Сарын хэрэглээ:</span>
+            <span class="font-bold text-stone-700">Сарын хэрэглээ:</span>
             <span id="client-token-counter" class="font-mono font-bold text-stone-800 text-sm">0 / 100,000 нэгж</span>
           </div>
           <div class="w-full h-3 rounded-full bg-zinc-900 overflow-hidden p-0.5 border border-stone-200/60">
@@ -2130,10 +2305,10 @@
         <div class="space-y-4 text-xs pt-2">
           <div class="p-4 rounded-2xl bg-stone-100/70 border border-stone-200/80 space-y-2">
             <div class="font-bold text-stone-900 flex items-center gap-2">
-              <i class="fa-solid fa-circle-info text-stone-300"></i>
+              <i class="fa-solid fa-circle-info text-emerald-700"></i>
               <span>Өөрийн Google AI Studio түлхүүрийг холбох:</span>
             </div>
-            <p class="text-stone-400 text-[11px] leading-relaxed">
+            <p class="text-stone-600 text-[11px] leading-relaxed">
               Та Google-ийн албан ёсны <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-emerald-700 underline font-semibold">aistudio.google.com</a> хуудаснаас үнэ төлбөргүй Gemini API түлхүүр авч оруулснаар сарын хязгааргүй ажиллана.
             </p>
           </div>
@@ -2160,22 +2335,22 @@
       
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-stone-100/70 text-stone-200 flex items-center justify-center text-sm">
+          <div class="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center text-sm">
             <i class="fa-solid fa-plus"></i>
           </div>
           <div>
             <h3 class="text-sm font-extrabold text-stone-900">Шинэ салбар нэмэх</h3>
-            <p class="text-[11px] text-stone-400">Байгууллагын нэр болон бэлэн загвараа сонгоод үүсгэнэ үү</p>
+            <p class="text-[11px] text-stone-600">Байгууллагын нэр болон бэлэн загвараа сонгоод үүсгэнэ үү</p>
           </div>
         </div>
-        <button onclick="closeAddPageModal()" class="text-stone-400 hover:text-white p-1 text-sm">
+        <button onclick="closeAddPageModal()" class="text-stone-500 hover:text-stone-900 p-1 text-sm">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
       <!-- Quick Preset Template Buttons -->
       <div class="space-y-1.5">
-        <label class="text-[11px] font-bold text-stone-300 uppercase tracking-wider">Үйл ажиллагааны чиглэл сонгох:</label>
+        <label class="text-[11px] font-bold text-stone-700 uppercase tracking-wider">Үйл ажиллагааны чиглэл сонгох:</label>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <button type="button" onclick="applyPreset('salon')" class="p-2.5 rounded-xl bg-stone-100/70 hover:bg-stone-100/70 border border-stone-200/80 text-left transition flex items-center gap-2">
             <i class="fa-solid fa-scissors text-stone-400"></i>
@@ -2251,7 +2426,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeAddPageModal()" class="px-4 py-2 rounded-xl bg-stone-100/70 hover:bg-white/[0.1] text-stone-300 text-xs font-semibold transition">
+          <button type="button" onclick="closeAddPageModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold transition">
             Болих
           </button>
           <button type="submit" class="btn-action-primary px-5 py-2 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
@@ -2269,7 +2444,7 @@
       
       <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center text-stone-800">
+          <div class="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-800">
             <i class="fa-solid fa-key text-xs"></i>
           </div>
           <div>
@@ -2277,7 +2452,7 @@
             <p id="access-modal-page-sub" class="text-[11px] text-stone-500">Сонгосон салбар</p>
           </div>
         </div>
-        <button onclick="closeClientAccessModal()" class="text-stone-500 hover:text-white p-1 text-sm">
+        <button onclick="closeClientAccessModal()" class="text-stone-500 hover:text-stone-900 p-1 text-sm">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
@@ -2318,7 +2493,7 @@
               <label class="text-stone-500 block mb-1 text-[11px]">Нууц үг:</label>
               <div class="relative">
                 <input id="access-modal-password" type="password" placeholder="Шинэ нууц үг" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-zinc-500 font-mono text-xs pr-9">
-                <button type="button" onclick="togglePasswordVisibility('access-modal-password', 'icon-toggle-modal-pass')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white transition p-1" title="Нууц үг харах / нуух">
+                <button type="button" onclick="togglePasswordVisibility('access-modal-password', 'icon-toggle-modal-pass')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-500 hover:text-stone-900 transition p-1" title="Нууц үг харах / нуух">
                   <i id="icon-toggle-modal-pass" class="fa-solid fa-eye text-xs"></i>
                 </button>
               </div>
@@ -2331,7 +2506,7 @@
         <div class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-stone-800 flex items-center gap-2">
-              <i class="fa-solid fa-code text-stone-300"></i>
+              <i class="fa-solid fa-code text-stone-600"></i>
               <span>3. Вэбсайтад суулгах чат виджетийн код:</span>
             </span>
           </div>
@@ -2347,7 +2522,7 @@
         <div class="p-4 rounded-xl bg-[#FAF8F5] border border-stone-200/80 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-stone-800 flex items-center gap-2">
-              <i class="fa-solid fa-share-nodes text-stone-300"></i>
+              <i class="fa-solid fa-share-nodes text-stone-600"></i>
               <span>4. ManyChat / Instagram холбоос:</span>
             </span>
           </div>
@@ -2374,7 +2549,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeClientAccessModal()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-stone-700 text-xs font-semibold transition">
+          <button type="button" onclick="closeClientAccessModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold transition">
             Хаах
           </button>
           <button type="submit" class="btn-action-primary px-5 py-2 rounded-xl font-bold text-xs transition flex items-center gap-1.5">
@@ -2400,7 +2575,7 @@
             <p id="sheets-modal-page-sub" class="text-[11px] text-stone-400">Та хэдэн ч хүснэгт эсвэл олон хуудастай Excel файл зэрэг холбох боломжтой. Чат туслах бүх хүснэгтээс шүүж хариулна.</p>
           </div>
         </div>
-        <button onclick="closeGoogleSheetsModal()" class="text-stone-400 hover:text-white p-1 text-sm">
+        <button onclick="closeGoogleSheetsModal()" class="text-stone-500 hover:text-stone-900 p-1 text-sm">
           <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
@@ -2469,14 +2644,14 @@
       <!-- 4. СИСТЕМИЙН БҮРТГЭЛИЙГ GOOGLE SHEET РҮҮ АВТОМАТААР ТАТАХ ТОМЪЁО -->
       <div class="p-4 rounded-xl bg-[#FAF8F5]/60 border border-stone-200/60 space-y-2">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-stone-300 flex items-center gap-2">
-            <i class="fa-solid fa-arrows-rotate text-amber-400 text-xs"></i>
+          <span class="text-xs font-semibold text-stone-700 flex items-center gap-2">
+            <i class="fa-solid fa-arrows-rotate text-amber-600 text-xs"></i>
             <span>Чатаар бүртгүүлсэн харилцагчдыг Google Sheet рүү шууд татах томъёо:</span>
           </span>
-          <span class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-stone-500 border border-zinc-700 font-mono">IMPORTDATA</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-stone-200 text-stone-700 border border-stone-300 font-mono">IMPORTDATA</span>
         </div>
         <div class="flex gap-2">
-          <input id="sheets-formula-input" readonly type="text" class="flex-1 bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3 py-2 text-xs text-emerald-300 font-mono select-all focus:outline-none">
+          <input id="sheets-formula-input" readonly type="text" class="flex-1 bg-[#FAF8F5] border border-stone-200/80 rounded-xl px-3 py-2 text-xs text-emerald-800 font-mono select-all focus:outline-none">
           <button type="button" onclick="copySheetsFormula()" class="btn-action-secondary px-3.5 py-2 rounded-xl font-bold text-xs transition flex items-center gap-1.5 shrink-0">
             <i class="fa-solid fa-copy"></i> <span>Томъёо хуулах</span>
           </button>
@@ -2484,7 +2659,7 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-stone-200/80">
-        <button type="button" onclick="closeGoogleSheetsModal()" class="px-5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-stone-800 text-xs font-semibold transition">
+        <button type="button" onclick="closeGoogleSheetsModal()" class="px-5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold transition">
           Хаах
         </button>
       </div>
@@ -4375,34 +4550,143 @@
         const res = await fetch('/api/sessions?page_id=' + encodeURIComponent(activePageId));
         const json = await res.json();
         const listDiv = document.getElementById('sessions-list');
+        if (window._inboxTriageMode) {
+          return loadUrgentTriageSessions();
+        }
 
         if (!json.data || json.data.length === 0) {
           listDiv.innerHTML = '<div class="p-6 text-center text-xs text-stone-400">Энэ хуудасны чат одоогоор байхгүй байна.</div>';
           return;
         }
 
+        const nowMs = Date.now();
         listDiv.innerHTML = json.data.map(s => {
           const isSelected = s.sender_id === selectedInboxSessionId;
           const badge = s.is_human_takeover 
-            ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-400 border border-amber-500/30">Хүн</span>'
-            : '<span class="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-700 border border-indigo-500/30">AI</span>';
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-800 border border-amber-500/30 font-semibold">Хүн</span>'
+            : '<span class="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/15 text-indigo-800 border border-indigo-500/30 font-semibold">AI</span>';
+
+          let windowBadge = '';
+          if (s.updated_at) {
+            const parsed = Date.parse(String(s.updated_at).replace(' ', 'T') + 'Z');
+            if (!isNaN(parsed)) {
+              const hrs = (nowMs - parsed) / 3600000;
+              windowBadge = hrs <= 24
+                ? '<span class="px-1.5 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">🟢 24ц нээлттэй</span>'
+                : '<span class="px-1.5 py-0.5 rounded text-[9px] bg-amber-50 text-amber-800 border border-amber-200 font-semibold">🟠 24ц хэтэрсэн</span>';
+            }
+          }
 
           return `
             <div data-sender-id="${escapeHtml(s.sender_id)}" onclick="selectSession(this.dataset.senderId)" class="p-3.5 cursor-pointer transition ${isSelected ? 'bg-emerald-50/70 border-l-4 border-emerald-600' : 'hover:bg-stone-50'}">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <span class="font-bold text-xs text-stone-900 truncate max-w-[150px]">${escapeHtml(s.customer_name || s.sender_id)}</span>
-                ${badge}
+                <div class="flex items-center gap-1 shrink-0">${windowBadge}${badge}</div>
               </div>
-              <div class="text-[11px] text-stone-500 truncate mt-1">${escapeHtml(s.last_message || '...')}</div>
-              <div class="flex items-center justify-between text-[10px] text-stone-400 mt-2">
+              <div class="text-[11px] text-stone-600 truncate mt-1">${escapeHtml(s.last_message || '...')}</div>
+              <div class="flex items-center justify-between text-[10px] text-stone-500 mt-2">
                 <span class="px-1.5 py-0.5 rounded bg-stone-100/70 text-[9px] font-mono">${escapeHtml(s.channel)}</span>
-                <span>${s.updated_at ? s.updated_at.split(' ')[1] : ''}</span>
+                <span>${s.updated_at ? escapeHtml(String(s.updated_at).split(' ')[1] || '') : ''}</span>
               </div>
             </div>
           `;
         }).join('');
       } catch (err) {
         console.error(err);
+      }
+    }
+
+    async function toggleUrgentTriage() {
+      window._inboxTriageMode = !window._inboxTriageMode;
+      const btn = document.getElementById('btn-triage-filter');
+      const bar = document.getElementById('triage-summary-bar');
+      if (btn) {
+        btn.classList.toggle('bg-stone-900', window._inboxTriageMode);
+        btn.classList.toggle('text-white', window._inboxTriageMode);
+        btn.classList.toggle('bg-amber-50', !window._inboxTriageMode);
+        btn.classList.toggle('text-amber-800', !window._inboxTriageMode);
+      }
+      if (!window._inboxTriageMode) {
+        if (bar) bar.classList.add('hidden');
+        return loadSessions();
+      }
+      return loadUrgentTriageSessions();
+    }
+
+    async function loadUrgentTriageSessions() {
+      const listDiv = document.getElementById('sessions-list');
+      const bar = document.getElementById('triage-summary-bar');
+      try {
+        const res = await fetch('/api/copilot/triage-inbox?page_id=' + encodeURIComponent(activePageId));
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Яаралтай чат шүүхэд алдаа гарлаа.', 'error');
+          return;
+        }
+        if (bar) {
+          bar.classList.remove('hidden');
+          document.getElementById('triage-summary-text').innerText = `Яаралтай: ${data.urgent_count || 0} / ${data.total_sessions || 0} чат`;
+          document.getElementById('triage-24h-badge').innerText = `🟢 24ц цонх: ${data.meta_window_open_count || 0}`;
+        }
+        const items = data.top_priority || [];
+        if (!items.length) {
+          listDiv.innerHTML = '<div class="p-6 text-center text-xs text-stone-500">Одоогоор яаралтай хүлээгдэж буй чат алга.</div>';
+          return;
+        }
+        listDiv.innerHTML = items.map(s => {
+          const reason = (s.priority_reasons && s.priority_reasons[0]) || 'Яаралтай';
+          const winPill = s.meta_window_open
+            ? '<span class="px-1.5 py-0.5 rounded text-[9px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">🟢 24ц нээлттэй</span>'
+            : '<span class="px-1.5 py-0.5 rounded text-[9px] bg-amber-50 text-amber-800 border border-amber-200 font-semibold">🟠 24ц хэтэрсэн</span>';
+          return `
+            <div data-sender-id="${escapeHtml(s.sender_id)}" onclick="selectSession(this.dataset.senderId)" class="p-3.5 cursor-pointer hover:bg-amber-50/40 transition border-l-4 border-amber-500">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-xs text-stone-900 truncate">${escapeHtml(s.customer_name || s.sender_id)}</span>
+                ${winPill}
+              </div>
+              <div class="text-[10px] font-bold text-amber-800 mt-1">${escapeHtml(reason)}</div>
+              <div class="text-[11px] text-stone-600 truncate mt-1">${escapeHtml(s.last_message || '...')}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function applyQuickInboxReply(text) {
+      const inp = document.getElementById('inbox-reply-txt');
+      if (!inp) return;
+      if (inp.disabled) {
+        showToast('Эхлээд зүүн баганаас харилцагч сонгоно уу.', 'error');
+        return;
+      }
+      inp.value = text || '';
+      inp.focus();
+    }
+
+    async function draftInboxReplyWithAI() {
+      if (!selectedInboxSessionId) {
+        showToast('Эхлээд зүүн баганаас харилцагч сонгоно уу.', 'error');
+        return;
+      }
+      const inp = document.getElementById('inbox-reply-txt');
+      try {
+        const res = await fetch('/api/copilot/draft-reply', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page_id: activePageId, sender_id: selectedInboxSessionId })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.draft_reply) {
+          inp.value = data.draft_reply;
+          inp.focus();
+          showToast('✨ AI хариултын ноорог бэлэн боллоо — шалгаад илгээнэ үү!');
+        } else {
+          showToast(data.detail || 'Ноорог бэлдэж чадсангүй.', 'error');
+        }
+      } catch (err) {
+        showToast('Холболтын алдаа: ' + err, 'error');
       }
     }
 
@@ -5331,8 +5615,8 @@
         if (limit) {
           const parsedLimit = parseInt(limit, 10);
           if (!Number.isFinite(parsedLimit) || parsedLimit <= 0) {
-            alert('Нэвтрэх нэр хадгалагдлаа. Харин token хязгаар нь эерэг тоо байх ёстой - ' +
-                  'хязгаар хадгалагдсангүй.');
+            showToast('Нэвтрэх нэр хадгалагдлаа. Харин token хязгаар нь эерэг тоо байх ёстой - ' +
+                  'хязгаар хадгалагдсангүй.', 'error');
             return;
           }
           const limitRes = await fetch('/api/pages/gemini_key', {
@@ -5343,8 +5627,8 @@
           const limitData = await limitRes.json().catch(() => ({}));
           const ignored = limitData.ignored_fields || [];
           if (!limitRes.ok || limitData.success === false || ignored.indexOf('monthly_token_limit') !== -1) {
-            alert('Нэвтрэх нэр хадгалагдлаа. Харин token хязгаар хадгалагдсангүй: ' +
-                  (limitData.message || limitData.detail || limitData.error || 'сервер татгалзлаа.'));
+            showToast('Нэвтрэх нэр хадгалагдлаа. Харин token хязгаар хадгалагдсангүй: ' +
+                  (limitData.message || limitData.detail || limitData.error || 'сервер татгалзлаа.'), 'error');
             return;
           }
         }
@@ -5720,14 +6004,14 @@
             <td class="p-3.5 text-center">${statusBadge}</td>
             <td class="p-3.5 text-right space-x-1 whitespace-nowrap">
               ${a.status === 'CONFIRMED' ? `
-                <button onclick="updateAppointmentStatus(${a.id}, 'COMPLETED')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">
+                <button data-appt-id="${Number(a.id)}" onclick="updateAppointmentStatus(this.dataset.apptId, 'COMPLETED')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">
                   <i class="fa-solid fa-check"></i> Дуусгах
                 </button>
-                <button onclick="updateAppointmentStatus(${a.id}, 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition">
+                <button data-appt-id="${Number(a.id)}" onclick="updateAppointmentStatus(this.dataset.apptId, 'CANCELLED')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold transition">
                   <i class="fa-solid fa-xmark"></i> Цуцлах
                 </button>
               ` : `
-                <button onclick="updateAppointmentStatus(${a.id}, 'CONFIRMED')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-[11px] transition">
+                <button data-appt-id="${Number(a.id)}" onclick="updateAppointmentStatus(this.dataset.apptId, 'CONFIRMED')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-[11px] transition">
                   Сэргээх
                 </button>
               `}
@@ -5824,11 +6108,14 @@
     async function loadNoflowAutomationData() {
       const pid = activePageId ? encodeURIComponent(activePageId) : '';
       try {
-        const [roiRes, autoRes, linkRes] = await Promise.all([
+        const [roiRes, autoRes, linkRes, insightsRes] = await Promise.all([
           fetch(`/api/analytics/roi${pid ? '?page_id=' + pid : ''}`),
           fetch(`/api/automations/comments${pid ? '?page_id=' + pid : ''}`),
-          fetch(`/api/automations/links${pid ? '?page_id=' + pid : ''}`)
+          fetch(`/api/automations/links${pid ? '?page_id=' + pid : ''}`),
+          fetch(`/api/copilot/insights${pid ? '?page_id=' + pid : ''}`)
         ]);
+        const csvEl = document.getElementById('copilot-csv-export-link');
+        if (csvEl) csvEl.href = `/api/copilot/insights?format=csv${pid ? '&page_id=' + pid : ''}`;
 
         if (roiRes.ok) {
           const roi = await roiRes.json();
@@ -5884,6 +6171,34 @@
                 </div>
                 <span class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-extrabold shrink-0">${l.clicks_count || 0} даралт</span>
               </div>
+            `).join('');
+          }
+        }
+
+        if (insightsRes && insightsRes.ok) {
+          const ins = await insightsRes.json();
+          const badge = document.getElementById('insights-total-badge');
+          if (badge) badge.innerText = `${ins.total_questions_analyzed || 0} асуулт`;
+          const topicsEl = document.getElementById('copilot-topics-list');
+          const clusters = ins.topic_clusters || [];
+          if (topicsEl) {
+            topicsEl.innerHTML = clusters.length ? clusters.map(c => `
+              <div class="p-3 rounded-xl bg-stone-50 border border-stone-200/80 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-stone-900">${escapeHtml(c.topic)}</div>
+                  <div class="text-[11px] text-stone-600 truncate">${escapeHtml((c.sample_questions && c.sample_questions[0]) || c.content_idea || '')}</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-mono font-bold shrink-0">${c.count || 0}</span>
+              </div>
+            `).join('') : '<p class="text-stone-500">Хэрэглэгчдийн асуулт цуглармагц энд сэдвээр нь бүлэглэн харуулна.</p>';
+          }
+          const ideasEl = document.getElementById('copilot-content-ideas');
+          if (ideasEl) {
+            ideasEl.innerHTML = (ins.recommended_post_ideas || []).map(idea => `
+              <li class="p-2.5 rounded-xl bg-white border border-stone-200 flex items-start gap-2">
+                <i class="fa-solid fa-sparkles text-emerald-600 mt-0.5 text-[11px]"></i>
+                <span>${escapeHtml(idea)}</span>
+              </li>
             `).join('');
           }
         }
@@ -5975,6 +6290,198 @@
       } else {
         const err = await res.json().catch(() => ({}));
         showToast('Алдаа: ' + (err.detail || 'Үүсгэж чадсангүй'), 'error');
+      }
+    }
+
+    // ==================== AI COPILOT & FACEBOOK PAGE WIZARD ====================
+    function fillCopilotPrompt(text) {
+      const inp = document.getElementById('copilot-prompt-input');
+      if (inp) {
+        inp.value = text || '';
+        inp.focus();
+      }
+    }
+
+    async function runCopilotBuildAutomation(autoPublish) {
+      const inp = document.getElementById('copilot-prompt-input');
+      const prompt = (inp && inp.value || '').trim();
+      if (prompt.length < 3) {
+        showToast('Автоматжуулалтын заавраа бичнэ үү (дор хаяж 3 тэмдэгт).', 'error');
+        return;
+      }
+      const btnPrev = document.getElementById('btn-copilot-preview');
+      const btnPub = document.getElementById('btn-copilot-publish');
+      if (btnPrev) btnPrev.disabled = true;
+      if (btnPub) btnPub.disabled = true;
+      try {
+        const res = await fetch('/api/copilot/build-automation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page_id: activePageId || null, prompt, auto_publish: !!autoPublish })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Копилот алдаа гарлаа.', 'error');
+          return;
+        }
+        if (!autoPublish && data.draft && data.simulation) {
+          document.getElementById('copilot-preview-name').innerText = data.draft.name || '';
+          document.getElementById('copilot-preview-keywords').innerText = 'Түлхүүр: ' + (data.draft.keyword_pattern || '*');
+          document.getElementById('copilot-sim-comment').innerText = data.simulation.sample_buyer_comment || '';
+          document.getElementById('copilot-sim-public').innerText = data.simulation.public_reply_preview || '';
+          document.getElementById('copilot-sim-dm').innerText = data.simulation.dm_reply_preview || '';
+          document.getElementById('copilot-preview-card').classList.remove('hidden');
+          showToast('✨ AI урсгалыг бэлдлээ! Шалгаад «Баталж Идэвхжүүлэх» дарна уу.');
+        } else {
+          document.getElementById('copilot-preview-card').classList.add('hidden');
+          if (inp) inp.value = '';
+          showToast('✅ Шинэ Comment-to-DM автоматжуулалт амжилттай идэвхжлээ!');
+          loadNoflowAutomationData();
+        }
+      } catch (err) {
+        showToast('Холболтын алдаа: ' + err, 'error');
+      } finally {
+        if (btnPrev) btnPrev.disabled = false;
+        if (btnPub) btnPub.disabled = false;
+      }
+    }
+
+    async function inspectFacebookTokenWizard() {
+      const tokenEl = document.getElementById('wizard-fb-token');
+      const token = (tokenEl && tokenEl.value || '').trim();
+      if (!token) {
+        showToast('Facebook Access Token-оо эхлээд оруулна уу.', 'error');
+        return;
+      }
+      const box = document.getElementById('wizard-detected-pages');
+      const btn = document.getElementById('btn-inspect-fb-token');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/meta/inspect-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ access_token: token })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Токеноор хуудас таниж чадсангүй.', 'error');
+          return;
+        }
+        const pages = data.pages || [];
+        box.classList.remove('hidden');
+        box.innerHTML = pages.map(pg => `
+          <div class="p-3 rounded-xl bg-white border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-stone-900">${escapeHtml(pg.name)} <span class="font-mono text-[10px] text-stone-500">(${escapeHtml(pg.page_id)})</span></div>
+              <div class="text-[11px] text-stone-600">${escapeHtml(pg.category || 'Facebook Хуудас')}</div>
+            </div>
+            <button type="button" data-fb-pid="${escapeHtml(pg.page_id)}" data-fb-pname="${escapeHtml(pg.name)}" onclick="connectFacebookPageWizard(this.dataset.fbPid, this.dataset.fbPname)" class="btn-action-emerald min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold shrink-0">
+              ⚡ Холбоод Мастер Бот Болгох
+            </button>
+          </div>
+        `).join('');
+        showToast(`✅ ${pages.length} Facebook хуудас танигдлаа!`);
+      } catch (err) {
+        showToast('Холболтын алдаа: ' + err, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function connectFacebookPageWizard(pageId, pageName) {
+      const token = (document.getElementById('wizard-fb-token')?.value || '').trim();
+      const category = document.getElementById('wizard-category')?.value || 'general';
+      const brief = (document.getElementById('wizard-business-brief')?.value || '').trim();
+      try {
+        const res = await fetch('/api/meta/connect-page', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            access_token: token,
+            page_id: pageId,
+            name: pageName,
+            category,
+            business_brief: brief,
+            subscribe_webhook: true,
+            bootstrap_master_bot: true
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Холбож чадсангүй.', 'error');
+          return;
+        }
+        activePageId = data.page_id;
+        await loadPages();
+        showToast(`🎉 ${data.name} холбогдож Мастер Бот бэлэн боллоо!`);
+        runFacebookDoctor();
+      } catch (err) {
+        showToast('Холболтын алдаа: ' + err, 'error');
+      }
+    }
+
+    async function bootstrapMasterBotWizard() {
+      const category = document.getElementById('wizard-category')?.value || 'general';
+      const brief = (document.getElementById('wizard-business-brief')?.value || '').trim();
+      const btn = document.getElementById('btn-bootstrap-master-bot');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/copilot/bootstrap-master-bot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page_id: activePageId, category, business_brief: brief })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast(data.detail || 'Мастер бот бэлдэхэд алдаа гарлаа.', 'error');
+          return;
+        }
+        showToast(`🚀 Мастер Бот бэлэн! (${data.services_count} үйлчилгээ, ${data.total_comment_rules} Comment-to-DM дүрэм)`);
+        loadKnowledge();
+        runFacebookDoctor();
+      } catch (err) {
+        showToast('Холболтын алдаа: ' + err, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function runFacebookDoctor() {
+      const panel = document.getElementById('wizard-doctor-panel');
+      const scoreEl = document.getElementById('wizard-doctor-score');
+      const listEl = document.getElementById('wizard-doctor-checks');
+      if (!panel || !listEl) return;
+      panel.classList.remove('hidden');
+      listEl.innerHTML = '<div class="text-stone-500">Шалгаж байна...</div>';
+      try {
+        const res = await fetch('/api/meta/verify-connection', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ page_id: activePageId, check_graph: true })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          listEl.innerHTML = `<div class="text-rose-700">${escapeHtml(data.detail || 'Оношилгоо хийгдсэнгүй')}</div>`;
+          return;
+        }
+        const score = Number(data.ready_score || 0);
+        if (scoreEl) {
+          scoreEl.innerText = `${score}% Бэлэн (${data.passed_count}/${data.total_checks})`;
+          scoreEl.className = score >= 85
+            ? 'px-3 py-1 rounded-full font-mono text-xs font-extrabold bg-emerald-100 text-emerald-900'
+            : 'px-3 py-1 rounded-full font-mono text-xs font-extrabold bg-amber-100 text-amber-900';
+        }
+        listEl.innerHTML = (data.checks || []).map(c => `
+          <div class="p-3 rounded-xl border ${c.ok ? 'bg-emerald-50/60 border-emerald-200' : 'bg-amber-50/70 border-amber-200'} flex items-start justify-between gap-3">
+            <div>
+              <div class="font-bold text-stone-900">${c.ok ? '✅' : '⚠️'} ${escapeHtml(c.label)}</div>
+              <div class="text-[11px] text-stone-700 mt-0.5">${escapeHtml(c.detail_mn)}</div>
+              ${!c.ok && c.fix_action_mn ? `<div class="text-[11px] font-semibold text-amber-900 mt-1">👉 Одоо хийх: ${escapeHtml(c.fix_action_mn)}</div>` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        listEl.innerHTML = `<div class="text-rose-700">Холболтын алдаа: ${escapeHtml(String(err))}</div>`;
       }
     }
 
