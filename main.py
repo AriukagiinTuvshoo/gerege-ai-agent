@@ -276,11 +276,37 @@ async def _dispatch_webhook_task(background_tasks: BackgroundTasks, fn, *args):
         background_tasks.add_task(fn, *args)
 
 
-async def send_meta_message(recipient_id: str, text: str, page_token: Optional[str] = None):
+def _safe_webhook_audit(action: str, details: Dict[str, Any], page_id: Optional[str] = None) -> None:
+    """Persist lightweight, secret-free Meta webhook diagnostics to audit_logs across serverless cold starts."""
+    try:
+        database.log_audit(
+            page_id=page_id,
+            actor_role="system",
+            actor_id="meta_webhook",
+            action=action,
+            resource_type="webhook",
+            resource_id=page_id or "meta",
+            details=details,
+        )
+    except Exception:
+        pass
+
+
+async def send_meta_message(
+    recipient_id: str,
+    text: str,
+    page_token: Optional[str] = None,
+    page_id: Optional[str] = None,
+):
     """Facebook Messenger / Instagram Direct руу тухайн хуудасны токеноор хариу илгээх"""
     token = page_token or os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
     if not token or not text:
         logger.warning(f"send_meta_message skipped: token_exists={bool(token)}, text_len={len(text)}")
+        _safe_webhook_audit(
+            "meta_send_skipped",
+            {"token_exists": bool(token), "text_len": len(text or "")},
+            page_id=page_id,
+        )
         return
     graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
     url = f"https://graph.facebook.com/{graph_ver}/me/messages?access_token={token}"
@@ -294,10 +320,30 @@ async def send_meta_message(recipient_id: str, text: str, page_token: Optional[s
             res = await client.post(url, json=payload, timeout=10.0)
             if res.status_code != 200:
                 logger.error(f"Meta Graph API error [{res.status_code}]: {res.text}")
+                err_info: Dict[str, Any] = {"status_code": res.status_code, "ok": False, "graph_ver": graph_ver}
+                try:
+                    err_obj = (res.json() or {}).get("error") or {}
+                    err_info["error_code"] = err_obj.get("code")
+                    err_info["error_subcode"] = err_obj.get("error_subcode")
+                    err_info["error_type"] = err_obj.get("type")
+                    err_info["error_message"] = str(err_obj.get("message") or "")[:240]
+                except Exception:
+                    err_info["error_message"] = (res.text or "")[:240]
+                _safe_webhook_audit("meta_send_result", err_info, page_id=page_id)
             else:
                 logger.info(f"Meta Graph API status: {res.status_code} (Sent to {recipient_id})")
+                _safe_webhook_audit(
+                    "meta_send_result",
+                    {"status_code": 200, "ok": True, "graph_ver": graph_ver, "text_len": len(text)},
+                    page_id=page_id,
+                )
     except Exception as e:
         logger.error(f"Meta илгээх алдаа: {e}")
+        _safe_webhook_audit(
+            "meta_send_result",
+            {"status_code": 0, "ok": False, "error_type": type(e).__name__},
+            page_id=page_id,
+        )
 
 async def send_telegram_message(chat_id: Any, text: str, page_id: Optional[str] = None):
     """Telegram хэрэглэгч рүү хариу илгээх (Markdown дэмжлэгтэй)"""
@@ -560,16 +606,40 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
         sig_header = request.headers.get("X-Hub-Signature-256", "")
         if not core_security.verify_meta_webhook_signature(raw_body, sig_header):
             logger.warning("Meta webhook rejected by fail-closed signature check")
+            _safe_webhook_audit(
+                "meta_webhook_sig_failed",
+                {
+                    "has_sig_header": bool(sig_header),
+                    "sig_prefix": (sig_header or "")[:12],
+                    "body_len": len(raw_body or b""),
+                    "app_secret_len": len(os.getenv("META_APP_SECRET", "").strip()),
+                },
+            )
             return Response(content="Invalid or missing signature", status_code=403)
 
         data = json.loads(raw_body.decode("utf-8") or "{}")
-        for entry in data.get("entry", []):
+        entries = data.get("entry", []) or []
+        _safe_webhook_audit(
+            "meta_webhook_received",
+            {
+                "object": str(data.get("object") or ""),
+                "entry_count": len(entries),
+                "entry_ids": [str(e.get("id") or "") for e in entries[:5]],
+                "messaging_count": sum(len(e.get("messaging") or []) for e in entries),
+                "standby_count": sum(len(e.get("standby") or []) for e in entries),
+                "changes_count": sum(len(e.get("changes") or []) for e in entries),
+            },
+        )
+        for entry in entries:
             entry_page_id = entry.get("id")
             for messaging_event in entry.get("messaging", []):
                 sender_id = messaging_event.get("sender", {}).get("id")
                 recipient_id = messaging_event.get("recipient", {}).get("id")
                 message = messaging_event.get("message")
-                if not message or message.get("is_echo"):
+                postback = messaging_event.get("postback")
+                if message and message.get("is_echo"):
+                    continue
+                if not message and not postback:
                     continue
 
                 # Тухайн чат аль Facebook Page рүү ирснийг олох
@@ -613,6 +683,10 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     logger.warning(
                         f"Meta webhook for unregistered page {target_page_id!r}; ignoring event"
                     )
+                    _safe_webhook_audit(
+                        "meta_webhook_unregistered_page",
+                        {"target_page_id": target_page_id, "entry_page_id": str(entry_page_id or "")},
+                    )
                     continue
 
                 page_token = page_obj.get("page_access_token") or os.getenv("META_PAGE_ACCESS_TOKEN", "")
@@ -629,7 +703,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 # `notification_locks` primary key, which works across processes and
                 # survives a restart. A TTL bounds growth; Meta retries for up to ~7 days,
                 # so the window is set well beyond that.
-                mid = message.get("mid")
+                mid = (message or {}).get("mid")
                 if mid:
                     dedup_key = f"meta_mid:{mid}"
                     try:
@@ -648,8 +722,8 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                         )
 
 
-                user_text = message.get("text", "")
-                attachments = message.get("attachments", [])
+                user_text = (message or {}).get("text", "") or (postback or {}).get("title", "") or (postback or {}).get("payload", "")
+                attachments = (message or {}).get("attachments", [])
                 image_bytes = None
 
                 for att in attachments:
@@ -691,7 +765,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     )
                     reply_text = result.get("reply", "")
                     if reply_text:
-                        await _dispatch_webhook_task(background_tasks, send_meta_message, sender_id, reply_text, page_token)
+                        await _dispatch_webhook_task(background_tasks, send_meta_message, sender_id, reply_text, page_token, target_page_id)
                     if result.get("registered") and result.get("reg_info"):
                         await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
 

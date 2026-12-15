@@ -1152,3 +1152,41 @@ async def copilot_insights_endpoint(
         "topic_clusters": clusters,
         "recommended_post_ideas": top_ideas,
     }
+
+
+@router.get("/api/admin/webhook-diagnostics")
+async def get_webhook_diagnostics(
+    limit: int = 25,
+    _admin: Dict[str, Any] = Depends(core_security.require_admin),
+):
+    """Admin-only persistent Meta webhook delivery & Graph API send diagnostics (zero secrets)."""
+    safe_limit = max(1, min(int(limit or 25), 100))
+    raw_logs = database.list_audit_logs(limit=max(safe_limit * 3, 60))
+    events = []
+    for row in raw_logs:
+        act = str(row.get("action") or "")
+        if not (act.startswith("meta_webhook_") or act.startswith("meta_send_")):
+            continue
+        details = {}
+        try:
+            details = json.loads(row.get("details_json") or "{}")
+        except Exception:
+            details = {}
+        events.append({
+            "id": row.get("id"),
+            "created_at": row.get("created_at"),
+            "page_id": row.get("page_id"),
+            "action": act,
+            "details": details,
+        })
+        if len(events) >= safe_limit:
+            break
+    app_secret = os.getenv("META_APP_SECRET", "").strip()
+    verify_token = os.getenv("META_VERIFY_TOKEN", "").strip()
+    return {
+        "meta_app_secret_configured": bool(app_secret),
+        "meta_app_secret_length": len(app_secret),
+        "meta_verify_token_configured": core_security.meta_verify_token_is_usable(verify_token),
+        "meta_graph_api_version": os.getenv("META_GRAPH_API_VERSION", "v22.0"),
+        "recent_events": events,
+    }
