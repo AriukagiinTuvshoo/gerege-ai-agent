@@ -384,6 +384,20 @@ async def inspect_facebook_token(
                 params={"fields": "id,name,category,about,fan_count", "access_token": token},
             )
             if me_res.status_code != 200:
+                # Meta Messenger API Settings generates Messenger-scoped tokens (`pages_messaging` only)
+                # that return 400 (#100) on /me without `pages_read_engagement`, but return 200 on /me/messenger_profile.
+                mp_res = await client.get(
+                    f"{_GRAPH_BASE}/me/messenger_profile",
+                    params={"fields": "get_started", "access_token": token},
+                )
+                if mp_res.status_code == 200:
+                    return {
+                        "ok": True,
+                        "token_type": "messenger_scoped_page",
+                        "needs_manual_page_id": True,
+                        "detail_mn": "Facebook Messenger токен 100% хүчинтэй! Meta-гийн Messenger-only токен нь Page ID-г нуудаг тул хуудасны ID болон нэрээ бичээд холбоно уу.",
+                        "pages": [],
+                    }
                 err_msg = ""
                 try:
                     err_msg = str((me_res.json().get("error") or {}).get("message") or "")
@@ -392,7 +406,7 @@ async def inspect_facebook_token(
                 return Response(
                     content=json.dumps({
                         "ok": False,
-                        "detail": "Facebook токен хүчингүй эсвэл хугацаа дууссан байна. Meta Business Suite / Graph API Explorer-аас шинэ Page Access Token авна уу.",
+                        "detail": "Facebook токен хүчингүй эсвэл хугацаа дууссан байна. Meta Business Suite / Messenger API Settings-ээс шинэ Page Access Token авна уу.",
                         "graph_status": me_res.status_code,
                         "graph_hint": ai_readiness.redacted(err_msg) if err_msg else "",
                     }, ensure_ascii=False),
@@ -620,8 +634,15 @@ async def verify_page_connection(
                     g_json = g_res.json()
                     token_detail = f"Live Graph API холболт амжилттай: '{g_json.get('name')}' (ID: {g_json.get('id')})."
                 else:
-                    token_ok = False
-                    token_detail = f"Хадгалсан FB токен Graph API дээр {g_res.status_code} алдаа өглөө (хугацаа дууссан байж магадгүй)."
+                    mp_res = await client.get(
+                        f"{_GRAPH_BASE}/me/messenger_profile",
+                        params={"fields": "get_started", "access_token": stored_token},
+                    )
+                    if mp_res.status_code == 200:
+                        token_detail = "Live Facebook Messenger API холболт 100% амжилттай баталгаажлаа! (Messenger-scoped Page Token)."
+                    else:
+                        token_ok = False
+                        token_detail = f"Хадгалсан FB токен Graph API дээр {g_res.status_code} алдаа өглөө (хугацаа дууссан байж магадгүй)."
         except Exception as exc:
             token_ok = False
             token_detail = f"Graph API шалгалт амжилтгүй: {ai_readiness.redacted(exc)}"
