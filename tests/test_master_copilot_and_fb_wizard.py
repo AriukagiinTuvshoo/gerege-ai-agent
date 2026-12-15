@@ -288,3 +288,84 @@ def test_admin_meta_webhook_config_dynamic_domain_and_rbac(monkeypatch):
     assert data["meta_app_secret_configured"] is True
     assert "top_secret_app_secret_do_not_leak" not in adm.text
 
+
+def test_strict_meta_webhook_page_id_isolation_and_partner_onboarding(monkeypatch):
+    import hashlib
+    import hmac
+
+    admin_hdr = _admin_headers()
+    monkeypatch.setenv("META_APP_SECRET", "test_isolation_secret_32bytes_ok")
+
+    # 1. Create a brand new isolated partner branch with auto-generated credentials
+    create_resp = client.post(
+        "/api/pages",
+        json={
+            "page_id": "9988776655",
+            "name": "Isolated Partner Shop",
+            "category": "shop",
+            "page_access_token": "EAA_partner_secret_token",
+            "auto_generate_credentials": True,
+            "client_username": "partner_iso",
+            "knowledge_json": {"company": {"name": "Isolated Partner Shop", "description": "Test shop"}},
+        },
+        headers=admin_hdr,
+    )
+    assert create_resp.status_code == 200, create_resp.text
+    body = create_resp.json()
+    creds = body.get("generated_credentials")
+    assert creds and creds["username"] == "partner_iso"
+    assert len(creds["password"]) >= 8
+
+    # 2. Verify client login for partner_iso is strictly scoped to 9988776655 (403 on default branch)
+    c_partner = TestClient(main.app)
+    lg = c_partner.post(
+        "/api/auth/login",
+        json={"type": "client", "username": "partner_iso", "password": creds["password"]},
+    )
+    assert lg.status_code == 200, lg.text
+    assert lg.json().get("page_id") == "9988776655"
+    assert c_partner.get("/api/sessions?page_id=9988776655").status_code == 200
+    assert c_partner.get(f"/api/sessions?page_id={database.DEFAULT_PAGE_ID}").status_code == 403
+
+    # 3. Meta webhook for unregistered page_id (messaging AND feed) must NOT leak to DEFAULT_PAGE_ID
+    before_default_sessions = len(database.get_active_sessions(page_id=database.DEFAULT_PAGE_ID))
+    for payload in (
+        {
+            "object": "page",
+            "entry": [
+                {
+                    "id": "unregistered_999999",
+                    "messaging": [
+                        {
+                            "sender": {"id": "user_leak_1"},
+                            "recipient": {"id": "unregistered_999999"},
+                            "message": {"mid": "m_leak_1", "text": "Үнэ хэд вэ?"},
+                        }
+                    ],
+                }
+            ],
+        },
+        {
+            "object": "page",
+            "entry": [
+                {
+                    "id": "",
+                    "changes": [
+                        {
+                            "field": "feed",
+                            "value": {"item": "comment", "verb": "add", "comment_id": "c_leak_1", "message": "үнэ"},
+                        }
+                    ],
+                }
+            ],
+        },
+    ):
+        raw = json.dumps(payload).encode("utf-8")
+        sig = "sha256=" + hmac.new(b"test_isolation_secret_32bytes_ok", raw, hashlib.sha256).hexdigest()
+        w = client.post("/webhook", content=raw, headers={"Content-Type": "application/json", "X-Hub-Signature-256": sig})
+        assert w.status_code == 200
+
+    after_default_sessions = len(database.get_active_sessions(page_id=database.DEFAULT_PAGE_ID))
+    assert after_default_sessions == before_default_sessions
+
+

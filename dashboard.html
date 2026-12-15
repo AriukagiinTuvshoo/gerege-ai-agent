@@ -2511,20 +2511,67 @@
           </div>
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-stone-700 block mb-1 font-semibold">Хамтрагчийн нэвтрэх код (хоосон орхивол автоматаар үүснэ):</label>
+            <input id="modal-client-username" type="text" placeholder="Жишээ: ayasgalant" class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl p-2.5 text-stone-900 font-mono focus:outline-none focus:border-stone-500">
+          </div>
+          <div class="flex items-end pb-1">
+            <label class="flex items-center gap-2 cursor-pointer select-none bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2.5 w-full">
+              <input id="modal-auto-train" type="checkbox" checked class="w-4 h-4 accent-emerald-600 rounded">
+              <span class="text-[11px] font-semibold text-emerald-900">✨ 1-Click AI Автомат Сургалт (үнэ/FAQ автоматаар бөглөх)</span>
+            </label>
+          </div>
+        </div>
+
         <div>
-          <label class="text-stone-700 block mb-1 font-semibold">Танилцуулга ба үнэ тариф:</label>
-          <textarea id="modal-desc" rows="3" placeholder="Үйлчилгээний танилцуулга болон үнийн мэдээлэл..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-stone-500"></textarea>
+          <label class="text-stone-700 block mb-1 font-semibold">Танилцуулга, FB пост эсвэл үнийн жагсаалт (AI автоматаар суралцана):</label>
+          <textarea id="modal-desc" rows="3" placeholder="Үйлчилгээний танилцуулга, үнийн жагсаалт эсвэл Facebook постоо хуулж тавина уу..." class="w-full bg-[#FAF8F5] border border-stone-200/80 rounded-xl p-2.5 text-stone-900 focus:outline-none focus:border-stone-500"></textarea>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeAddPageModal()" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold transition">
             Болих
           </button>
-          <button type="submit" class="btn-action-primary px-5 py-2 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
-            <i class="fa-solid fa-check"></i> <span>Салбар үүсгэх</span>
+          <button id="modal-create-page-btn" type="submit" class="btn-action-primary px-5 py-2 rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+            <i class="fa-solid fa-check"></i> <span>Тусгаарлагдсан салбар үүсгэх</span>
           </button>
         </div>
       </form>
+
+      <!-- One-Time Generated Partner Credentials Panel -->
+      <div id="modal-created-creds" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 space-y-3 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-emerald-900 font-bold">
+            <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+            <span>Шинэ салбарын тусгаарлагдсан нэвтрэх эрх бэлэн боллоо!</span>
+          </div>
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">1 удаа харагдана</span>
+        </div>
+        <p class="text-[11px] text-emerald-800">Энэ нэвтрэх код болон нууц үгээр харилцагч <strong>зөвхөн өөрийн салбарыг</strong> харна (бусад салбар болон Ерөнхий Админы мэдээлэл бүрэн нууцлагдана).</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-white rounded-xl border border-emerald-200/80 p-2.5">
+            <div class="text-[10px] text-stone-500 font-semibold">Нэвтрэх код (Username)</div>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <code id="created-cred-user" class="font-mono font-bold text-stone-900 text-xs"></code>
+              <button type="button" onclick="copyTextEl('created-cred-user')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[10px] font-semibold">Хуулах</button>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl border border-emerald-200/80 p-2.5">
+            <div class="text-[10px] text-stone-500 font-semibold">Нууц үг (Password)</div>
+            <div class="flex items-center justify-between gap-2 mt-0.5">
+              <code id="created-cred-pass" class="font-mono font-bold text-stone-900 text-xs"></code>
+              <button type="button" onclick="copyTextEl('created-cred-pass')" class="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[10px] font-semibold">Хуулах</button>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closeAddPageModal()" class="px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-semibold">Хаах</button>
+          <button type="button" onclick="openCreatedBranchFbWizard()" class="btn-action-primary px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-brands fa-facebook"></i><span>FB Page Холбох</span>
+          </button>
+        </div>
+      </div>
 
     </div>
   </div>
@@ -4310,10 +4357,25 @@
 
     // Modal controls
     function openAddPageModal() {
+      const credsBox = document.getElementById('modal-created-creds');
+      if (credsBox) credsBox.classList.add('hidden');
       document.getElementById('add-page-modal').classList.remove('hidden');
     }
     function closeAddPageModal() {
       document.getElementById('add-page-modal').classList.add('hidden');
+    }
+    function copyTextEl(elId) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      navigator.clipboard.writeText(el.textContent || '').then(() => showToast('Хуулагдлаа!'));
+    }
+    function openCreatedBranchFbWizard() {
+      closeAddPageModal();
+      if (typeof openFbWizard === 'function') {
+        openFbWizard();
+      } else if (typeof switchTab === 'function') {
+        switchTab('settings');
+      }
     }
 
     function applyPreset(type) {
@@ -4380,6 +4442,13 @@
       const bank_name = document.getElementById('modal-bank-name').value.trim();
       const bank_acc = document.getElementById('modal-bank-acc').value.trim();
       const desc = document.getElementById('modal-desc').value.trim();
+      const clientUsernameInput = (document.getElementById('modal-client-username')?.value || '').trim();
+      const autoTrainChecked = !!document.getElementById('modal-auto-train')?.checked;
+      const submitBtn = document.getElementById('modal-create-page-btn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Үүсгэж & AI сургаж байна...</span>';
+      }
 
       const newKb = {
         company: { name: name, description: desc },
@@ -4389,23 +4458,48 @@
         faqs: [{ question: "Цаг/захиалга яаж өгөх вэ?", answer: "Та нэр, утсаа чатаар бичээд бүртгүүлээрэй." }]
       };
 
-      const res = await fetch('/api/pages', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          page_id: page_id,
-          name: name,
-          category: selectedPresetCategory || 'general',
-          page_access_token: token,
-          knowledge_json: newKb
-        })
-      });
+      try {
+        const res = await fetch('/api/pages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            page_id: page_id,
+            name: name,
+            category: selectedPresetCategory || 'general',
+            page_access_token: token,
+            knowledge_json: newKb,
+            auto_generate_credentials: true,
+            client_username: clientUsernameInput,
+            auto_train: autoTrainChecked,
+            raw_onboarding_text: desc
+          })
+        });
 
-      const data = await res.json();
-      closeAddPageModal();
-      showToast(data.message || 'Шинэ хуудас амжилттай үүслээ!');
-      activePageId = page_id;
-      await loadPages();
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || data.detail || 'Салбар үүсгэхэд алдаа гарлаа');
+          return;
+        }
+        showToast(data.message || 'Шинэ салбар амжилттай үүслээ!');
+        activePageId = data.page_id || page_id;
+        await loadPages();
+
+        if (data.generated_credentials) {
+          const credsBox = document.getElementById('modal-created-creds');
+          const uEl = document.getElementById('created-cred-user');
+          const pEl = document.getElementById('created-cred-pass');
+          if (uEl) uEl.textContent = data.generated_credentials.username || '';
+          if (pEl) pEl.textContent = data.generated_credentials.password || '';
+          if (credsBox) credsBox.classList.remove('hidden');
+        } else {
+          closeAddPageModal();
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> <span>Тусгаарлагдсан салбар үүсгэх</span>';
+        }
+      }
     }
 
     async function handleDeleteCurrentPage() {

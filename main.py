@@ -288,8 +288,8 @@ def _safe_webhook_audit(action: str, details: Dict[str, Any], page_id: Optional[
             resource_id=page_id or "meta",
             details=details,
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Meta webhook diagnostic audit skipped (%s): %s", action, type(exc).__name__)
 
 
 async def send_meta_message(
@@ -299,9 +299,13 @@ async def send_meta_message(
     page_id: Optional[str] = None,
 ):
     """Facebook Messenger / Instagram Direct руу тухайн хуудасны токеноор хариу илгээх"""
-    token = page_token or os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
+    # Strict multi-tenant isolation: when page_id is specified, NEVER silently fall back
+    # to another page's global META_PAGE_ACCESS_TOKEN env var.
+    token = (page_token or "").strip()
+    if not token and not page_id:
+        token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
     if not token or not text:
-        logger.warning(f"send_meta_message skipped: token_exists={bool(token)}, text_len={len(text)}")
+        logger.warning(f"send_meta_message skipped: page_id={page_id}, token_exists={bool(token)}, text_len={len(text)}")
         _safe_webhook_audit(
             "meta_send_skipped",
             {"token_exists": bool(token), "text_len": len(text or "")},
@@ -642,8 +646,12 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 if not message and not postback:
                     continue
 
-                # Тухайн чат аль Facebook Page рүү ирснийг олох
-                target_page_id = str(recipient_id or entry_page_id or database.DEFAULT_PAGE_ID)
+                # Тухайн чат аль Facebook Page рүү ирснийг хатуу page_id-аар олох (DEFAULT_PAGE_ID руу ХЭЗЭЭ Ч унахгүй)
+                target_page_id = str(recipient_id or entry_page_id or "").strip()
+                if not target_page_id:
+                    logger.warning("Meta webhook messaging event missing recipient/entry page_id; ignoring")
+                    _safe_webhook_audit("meta_webhook_missing_page_id", {"event": "messaging"})
+                    continue
                 page_obj = database.get_page(target_page_id)
 
                 # Serverless (Vercel) cold-start support: if META_PAGE_ID is explicitly configured
@@ -670,26 +678,29 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                         logger.exception("Auto-provisioning configured META_PAGE_ID failed")
                     page_obj = database.get_page(target_page_id)
 
-                # The tenant must exist before anything is written against it.
-                #
-                # `messages.page_id`, `session_states.page_id` and the other tenant columns
-                # are now foreign keys (P1-06), so an unknown page would fail the whole
-                # webhook with a 500 and Meta would retry for days. It must not be created
-                # implicitly either: the page access token is not verified yet, so letting
-                # an arbitrary sender conjure a tenant row would be a tenant-isolation hole.
-                # Unknown pages are dropped with a warning; onboarding goes through the
-                # authenticated admin flow.
                 if not page_obj:
                     logger.warning(
                         f"Meta webhook for unregistered page {target_page_id!r}; ignoring event"
                     )
                     _safe_webhook_audit(
                         "meta_webhook_unregistered_page",
-                        {"target_page_id": target_page_id, "entry_page_id": str(entry_page_id or "")},
+                        {"target_page_id": target_page_id, "entry_page_id": str(entry_page_id or ""), "event": "messaging"},
                     )
                     continue
 
-                page_token = page_obj.get("page_access_token") or os.getenv("META_PAGE_ACCESS_TOKEN", "")
+                if page_obj.get("is_active") in (0, False):
+                    logger.info(f"Meta webhook for inactive page {target_page_id!r}; ignoring event")
+                    _safe_webhook_audit(
+                        "meta_webhook_inactive_page",
+                        {"target_page_id": target_page_id, "event": "messaging"},
+                        page_id=target_page_id,
+                    )
+                    continue
+
+                # Strict branch token isolation: use ONLY this branch's token (env fallback only if META_PAGE_ID matches)
+                page_token = (page_obj.get("page_access_token") or "").strip()
+                if not page_token and configured_meta_page_id and target_page_id == configured_meta_page_id:
+                    page_token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
 
                 # Meta webhook retry deduplication by `mid` (SEC-04).
                 #
@@ -772,9 +783,29 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
             for change in entry.get("changes", []):
                 field = change.get("field")
                 if field in ("feed", "comments"):
-                    target_page_id = str(entry_page_id or database.DEFAULT_PAGE_ID)
+                    target_page_id = str(entry_page_id or "").strip()
+                    if not target_page_id:
+                        logger.warning("Meta webhook comment event missing entry page_id; ignoring")
+                        _safe_webhook_audit("meta_webhook_missing_page_id", {"event": field})
+                        continue
                     page_obj = database.get_page(target_page_id)
-                    page_token = page_obj.get("page_access_token") if page_obj else os.getenv("META_PAGE_ACCESS_TOKEN", "")
+                    if not page_obj:
+                        logger.warning(
+                            f"Meta webhook {field} event for unregistered page {target_page_id!r}; ignoring"
+                        )
+                        _safe_webhook_audit(
+                            "meta_webhook_unregistered_page",
+                            {"target_page_id": target_page_id, "event": field},
+                        )
+                        continue
+                    if page_obj.get("is_active") in (0, False):
+                        _safe_webhook_audit(
+                            "meta_webhook_inactive_page",
+                            {"target_page_id": target_page_id, "event": field},
+                            page_id=target_page_id,
+                        )
+                        continue
+                    page_token = (page_obj.get("page_access_token") or "").strip()
                     await _dispatch_webhook_task(background_tasks, process_meta_comment_event, target_page_id, change, page_token)
 
         return Response(content="EVENT_RECEIVED", status_code=200)
@@ -1303,6 +1334,32 @@ async def create_or_update_page(payload: Dict[str, Any], request: Request):
     if k_json is None:
         k_json = existing.get("knowledge_json") or "{}"
     if isinstance(k_json, dict):
+        # Optional 1-Click AI Auto-Training on initial partner onboarding
+        raw_onboard_text = str(
+            payload.get("raw_onboarding_text")
+            or (k_json.get("company") or {}).get("description")
+            or ""
+        ).strip()
+        if not existing and payload.get("auto_train") and len(raw_onboard_text) >= 15:
+            try:
+                import onboarding_service
+
+                extracted = onboarding_service.extract_business_knowledge(
+                    raw_text=raw_onboard_text,
+                    page_name=name,
+                    api_key=gemini_key,
+                )
+                k_json = {
+                    **k_json,
+                    "category": extracted.get("category") or category,
+                    "company": {**(k_json.get("company") or {}), **(extracted.get("company") or {})},
+                    "services": extracted.get("services") or k_json.get("services") or [],
+                    "faqs": extracted.get("faqs") or k_json.get("faqs") or [],
+                }
+                if extracted.get("category"):
+                    category = str(extracted["category"])
+            except Exception as exc:
+                logger.warning("Auto-train during page creation skipped (%s); keeping base KB", type(exc).__name__)
         k_json = json.dumps(k_json, ensure_ascii=False)
 
     try:
@@ -1347,8 +1404,39 @@ async def create_or_update_page(payload: Dict[str, Any], request: Request):
     )
     if audit_error is not None:
         return audit_error
+
+    generated_credentials = None
+    explicit_username = str(payload.get("client_username") or "").strip()
+    explicit_password = str(payload.get("client_password") or "").strip()
+    if not existing and (payload.get("auto_generate_credentials") or explicit_username):
+        import secrets as _secrets
+
+        base_user = explicit_username or re.sub(r"[^a-zA-Z0-9_]", "", page_id.lower()) or f"branch_{_secrets.token_hex(3)}"
+        if len(base_user) < 3:
+            base_user = f"b_{base_user}_{_secrets.token_hex(2)}"
+        gen_password = explicit_password or _secrets.token_urlsafe(9)
+        candidate_user = base_user[:32]
+        for attempt in range(5):
+            try:
+                cred_res = database.set_client_credentials(page_id, candidate_user, gen_password)
+                generated_credentials = {
+                    "username": candidate_user,
+                    "password": gen_password,
+                    "magic_token": cred_res.get("magic_token", ""),
+                }
+                break
+            except database.CredentialConflictError:
+                candidate_user = f"{base_user[:24]}_{_secrets.token_hex(2)}"
+
     agent.reset_sessions(page_id)
-    return {"status": "success", "message": f"{name} хуудас амжилттай хадгалагдлаа!", "page_id": page_id}
+    resp_body: Dict[str, Any] = {
+        "status": "success",
+        "message": f"{name} хуудас амжилттай хадгалагдлаа!",
+        "page_id": page_id,
+    }
+    if generated_credentials:
+        resp_body["generated_credentials"] = generated_credentials
+    return resp_body
 
 @app.delete("/api/pages")
 @app.delete("/api/pages/{page_id}")
