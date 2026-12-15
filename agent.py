@@ -349,6 +349,15 @@ class AIAgent:
             database.set_human_takeover(sender_id, True, page_id=page_id)
             reply = f"Менежер рүү холбож байна. {page_name}-ийн харилцагчийн ажилтан тантай одоо шууд холбогдож хариу өгөх болно. Түр хүлээнэ үү! 👤"
             database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply, page_id=page_id)
+            try:
+                import n8n_bridge
+                n8n_bridge.emit_branch_event_sync(
+                    str(page_id),
+                    "chat.escalated",
+                    {"sender_id": str(sender_id), "channel": str(channel), "last_message": (text or "")[:300], "reason": "keyword_escalation"},
+                )
+            except Exception as exc:
+                logger.warning("n8n escalation webhook skipped: %s", type(exc).__name__)
             return {"reply": reply, "human_takeover": True, "registered": False, "model": "escalated"}
 
         # 1.5. Prompt Injection / Jailbreak хамгаалалт (Phase 3 & Phase 5)

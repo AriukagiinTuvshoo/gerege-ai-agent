@@ -36,7 +36,8 @@ from core import login_identity as core_login_identity
 from core import secret_guard as core_secret_guard
 from core.pinned_http import download_remote_image
 from core.monitoring import telemetry
-from routers import system_router, automation_router, office_router, copilot_router
+from routers import system_router, automation_router, office_router, copilot_router, n8n_router
+import n8n_bridge
 
 load_dotenv(override=True)
 
@@ -170,6 +171,7 @@ app.include_router(system_router.router)
 app.include_router(automation_router.router)
 app.include_router(office_router.router)
 app.include_router(copilot_router.router)
+app.include_router(n8n_router.router)
 
 @app.middleware("http")
 async def telemetry_and_error_tracking_middleware(request: Request, call_next):
@@ -368,8 +370,16 @@ async def send_telegram_message(chat_id: Any, text: str, page_id: Optional[str] 
         logger.error(f"Telegram илгээх алдаа: {e}")
 
 async def notify_manager_telegram(lead_info: Dict[str, Any], page_id: Optional[str] = None):
-    """Шинэ бүртгэл үүсмэгц тухайн салбарын Менежерийн Telegram руу түргэн мэдэгдэл өгөх"""
+    """Шинэ бүртгэл үүсмэгц тухайн салбарын n8n Bridge болон Менежерийн Telegram руу мэдэгдэл өгөх"""
     target_pid = page_id or lead_info.get("page_id")
+    if target_pid:
+        try:
+            evt_name, evt_data = n8n_bridge.build_registration_event_data(
+                lead_info, channel=str(lead_info.get("channel") or "web")
+            )
+            await n8n_bridge.emit_branch_event(str(target_pid), evt_name, evt_data)
+        except Exception as exc:
+            logger.warning("n8n registration event skipped: %s", type(exc).__name__)
     page = database.get_page(target_pid) if target_pid else None
     manager_id = ((page.get("telegram_manager_chat_id") if page else None) or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "")).strip()
     bot_token = ((page.get("telegram_bot_token") if page else None) or os.getenv("TELEGRAM_BOT_TOKEN", "")).strip()
@@ -1839,6 +1849,14 @@ async def toggle_human_takeover(sender_id: str, payload: Dict[str, Any], request
                                                "Review the customer conversation in GEREGE AI.")
         except Exception:
             logger.warning("Office escalation event could not be queued")
+        try:
+            await n8n_bridge.emit_branch_event(
+                str(target_page),
+                "chat.escalated",
+                {"sender_id": str(sender_id), "reason": "operator_takeover"},
+            )
+        except Exception as exc:
+            logger.warning("n8n chat.escalated event skipped: %s", type(exc).__name__)
     return {"status": "success", "page_id": str(target_page), "is_human_takeover": takeover}
 
 
@@ -3472,9 +3490,15 @@ async def send_executive_report_api(payload: Dict[str, Any], request: Request):
             detail="chat_id тохируулах боломжгүй. Хүлээн авагч нь тухайн салбарын тохиргооноос тодорхойлогдоно.",
         )
     date_str = payload.get("date_str")
+    target_pid = pid or database.DEFAULT_PAGE_ID
     res = await executive_bot_service.send_executive_report(
-        chat_id=None, page_id=pid or database.DEFAULT_PAGE_ID, target_date=date_str
+        chat_id=None, page_id=target_pid, target_date=date_str
     )
+    try:
+        metrics = database.get_daily_executive_metrics(page_id=target_pid, date_str=date_str)
+        await n8n_bridge.emit_branch_event(str(target_pid), "daily.summary", metrics)
+    except Exception as exc:
+        logger.warning("n8n daily.summary event skipped: %s", type(exc).__name__)
     return res
 
 # ---------------------------------------------------------------------------
