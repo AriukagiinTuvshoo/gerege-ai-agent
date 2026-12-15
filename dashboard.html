@@ -2201,6 +2201,39 @@
           </button>
         </div>
 
+        <!-- Admin-Only Dynamic Webhook Quick-Copy (Auto-adapts to custom domains) -->
+        <div id="wizard-admin-webhook-card" class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/90 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-emerald-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-link text-emerald-700"></i>
+              <span>Meta Webhook Шууд Хуулах (Автомат Домэйн • Зөвхөн Админ)</span>
+            </span>
+            <span id="wizard-wh-domain-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-emerald-800 border border-emerald-200">Автомат домэйн</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-stone-700 mb-1">1. Callback URL (Meta → Configure webhooks):</label>
+              <div class="flex gap-1.5">
+                <input id="wizard-meta-callback-url" readonly type="text" class="flex-1 min-h-[40px] bg-white border border-emerald-200 rounded-xl px-3 py-2 font-mono text-xs text-emerald-900 select-all focus:outline-none">
+                <button type="button" onclick="copyAdminMetaField('wizard-meta-callback-url', 'Callback URL хуулагдлаа!')" class="btn-action-emerald min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold shrink-0">Хуулах</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-stone-700 mb-1">2. Verify Token (<code class="font-mono">META_VERIFY_TOKEN</code>):</label>
+              <div class="flex gap-1.5">
+                <input id="wizard-meta-verify-token" readonly type="password" placeholder="Тохиргоогүй" class="flex-1 min-h-[40px] bg-white border border-emerald-200 rounded-xl px-3 py-2 font-mono text-xs text-stone-900 focus:outline-none">
+                <button type="button" onclick="togglePasswordVisibility('wizard-meta-verify-token', 'icon-toggle-meta-verify')" class="btn-action-secondary min-h-[40px] w-10 rounded-xl flex items-center justify-center shrink-0" title="Харах / Нуух">
+                  <i id="icon-toggle-meta-verify" class="fa-solid fa-eye text-xs"></i>
+                </button>
+                <button type="button" onclick="copyAdminMetaField('wizard-meta-verify-token', 'Meta Verify Token хуулагдлаа!')" class="btn-action-primary min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold shrink-0">Хуулах</button>
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-emerald-950/80 leading-relaxed">
+            Шинэ домэйн холбогдоход Callback URL автоматаар шинэчлэгдэнэ. Жинхэнэ нууц түлхүүрүүд (<code class="font-mono">EAA...</code>, <code class="font-mono">DATABASE_URL</code>, API key) хамгаалагдсан хэвээр байна.
+          </p>
+        </div>
+
         <!-- Step 1: Token Inspect & 1-Click Connect -->
         <div class="p-4 rounded-2xl bg-stone-50/90 border border-stone-200/80 space-y-3 text-xs">
           <div class="flex items-center justify-between">
@@ -3133,6 +3166,7 @@
       if (tabId === 'automations') loadNoflowAutomationData();
       if (tabId === 'appointments') loadAppointmentsData();
       if (tabId === 'links') loadKnowledge();
+      if (tabId === 'settings') loadAdminMetaWebhookConfig();
     }
 
     // ==================== MULTI-PAGE AGENCY MANAGER ====================
@@ -6520,6 +6554,47 @@
     }
 
     // ==================== AI COPILOT & FACEBOOK PAGE WIZARD ====================
+    async function loadAdminMetaWebhookConfig() {
+      const card = document.getElementById('wizard-admin-webhook-card');
+      if (!card) return;
+      if (!currentUser || !['admin', 'superadmin'].includes(String(currentUser.role || '').toLowerCase())) {
+        card.classList.add('hidden');
+        return;
+      }
+      try {
+        const res = await fetch('/api/meta/webhook-config');
+        if (!res.ok) {
+          card.classList.add('hidden');
+          return;
+        }
+        const data = await res.json();
+        card.classList.remove('hidden');
+        const cbEl = document.getElementById('wizard-meta-callback-url');
+        const vtEl = document.getElementById('wizard-meta-verify-token');
+        const badgeEl = document.getElementById('wizard-wh-domain-badge');
+        if (cbEl) cbEl.value = data.callback_url || (window.location.origin + '/webhook');
+        if (vtEl) {
+          vtEl.value = data.meta_verify_token || '';
+          vtEl.placeholder = data.meta_verify_token_configured ? '••••••••' : 'Vercel дээр META_VERIFY_TOKEN тохируулаагүй';
+        }
+        if (badgeEl) {
+          badgeEl.innerText = data.meta_verify_token_configured ? '✅ Meta Холболтод Бэлэн' : '⚠️ Verify Token Дутуу';
+        }
+      } catch (err) {
+        console.error('loadAdminMetaWebhookConfig error:', err);
+      }
+    }
+
+    function copyAdminMetaField(inputId, successMsg) {
+      const el = document.getElementById(inputId);
+      if (!el || !el.value.trim()) {
+        showToast('Хуулах утга одоогоор тохируулагдаагүй байна.', 'error');
+        return;
+      }
+      navigator.clipboard.writeText(el.value.trim());
+      showToast('✅ ' + (successMsg || 'Хуулагдлаа!'));
+    }
+
     function fillCopilotPrompt(text) {
       const inp = document.getElementById('copilot-prompt-input');
       if (inp) {

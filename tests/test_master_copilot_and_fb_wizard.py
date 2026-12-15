@@ -258,3 +258,33 @@ def test_natural_language_automation_preview_vs_publish_and_triage_insights():
     ins_b = client.get("/api/copilot/insights", headers=hdr_b)
     assert ins_b.status_code == 200
     assert ins_b.json()["total_questions_analyzed"] == 0
+
+
+def test_admin_meta_webhook_config_dynamic_domain_and_rbac(monkeypatch):
+    admin_hdr = _admin_headers()
+    hdr_a, _ = _setup_two_tenants()
+    monkeypatch.setenv("META_VERIFY_TOKEN", "live_meta_verify_987654")
+    monkeypatch.setenv("META_APP_SECRET", "top_secret_app_secret_do_not_leak")
+    monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+
+    # 1. Unauthenticated rejected (401/403)
+    unauth = TestClient(main.app).get("/api/meta/webhook-config")
+    assert unauth.status_code in (401, 403)
+
+    # 2. Non-admin client tenant rejected (403)
+    client_resp = client.get("/api/meta/webhook-config", headers=hdr_a)
+    assert client_resp.status_code == 403
+
+    # 3. Admin receives dynamic custom domain Callback URL + META_VERIFY_TOKEN, zero secret leaks
+    adm = client.get(
+        "/api/meta/webhook-config",
+        headers={**admin_hdr, "X-Forwarded-Proto": "https", "X-Forwarded-Host": "app.gerege.mn"},
+    )
+    assert adm.status_code == 200, adm.text
+    data = adm.json()
+    assert data["callback_url"] == "https://app.gerege.mn/webhook"
+    assert data["meta_verify_token"] == "live_meta_verify_987654"
+    assert data["meta_verify_token_configured"] is True
+    assert data["meta_app_secret_configured"] is True
+    assert "top_secret_app_secret_do_not_leak" not in adm.text
+

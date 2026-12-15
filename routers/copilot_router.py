@@ -336,6 +336,37 @@ class DraftReplyRequest(BaseModel):
 
 
 # ==================== 1. FACEBOOK PAGE WIZARD & DOCTOR ====================
+def _resolve_public_origin(request: Request) -> str:
+    """Resolve live public base URL dynamically (supports future custom domains with zero code changes)."""
+    configured = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if configured and configured.startswith(("https://", "http://")):
+        return configured
+    fwd_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    fwd_proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    if fwd_host:
+        return f"{fwd_proto}://{fwd_host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
+@router.get("/api/meta/webhook-config")
+async def get_meta_webhook_config(
+    request: Request,
+    _admin: Dict[str, Any] = Depends(core_security.require_admin),
+):
+    """Зөвхөн Супер Админд зориулсан Meta Webhook Callback URL (динамик домэйн) ба Verify Token хуулах хэсэг.
+    Нууц түлхүүрүүд (EAA..., META_APP_SECRET, DATABASE_URL, GEMINI_API_KEY) хэзээ ч эндээс буцахгүй."""
+    origin = _resolve_public_origin(request)
+    raw_verify = (os.getenv("META_VERIFY_TOKEN") or "").strip()
+    usable = core_security.meta_verify_token_is_usable(raw_verify)
+    return {
+        "callback_url": f"{origin}/webhook",
+        "meta_verify_token": raw_verify if usable else "",
+        "meta_verify_token_configured": usable,
+        "meta_app_secret_configured": bool((os.getenv("META_APP_SECRET") or "").strip()),
+        "domain_auto_detected": not bool((os.getenv("PUBLIC_BASE_URL") or "").strip()),
+    }
+
+
 @router.post("/api/meta/inspect-token")
 async def inspect_facebook_token(
     payload: TokenInspectRequest,
