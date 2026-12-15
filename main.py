@@ -36,7 +36,7 @@ from core import login_identity as core_login_identity
 from core import secret_guard as core_secret_guard
 from core.pinned_http import download_remote_image
 from core.monitoring import telemetry
-from routers import system_router, automation_router, copilot_router
+from routers import system_router, automation_router, office_router, copilot_router
 
 load_dotenv(override=True)
 
@@ -168,6 +168,7 @@ app = FastAPI(
 
 app.include_router(system_router.router)
 app.include_router(automation_router.router)
+app.include_router(office_router.router)
 app.include_router(copilot_router.router)
 
 @app.middleware("http")
@@ -198,6 +199,11 @@ async def telemetry_and_error_tracking_middleware(request: Request, call_next):
             request.method, request.url.path, req_id, type(exc).__name__,
             exc_info=exc,
         )
+        try:
+            office_router.publish_office_event("error", "GEREGE AI request failed",
+                                               "Review the server request log for the recorded request ID.")
+        except Exception:
+            logger.warning("Office error event could not be queued")
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal server error", "request_id": req_id},
@@ -569,6 +575,30 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 # Тухайн чат аль Facebook Page рүү ирснийг олох
                 target_page_id = str(recipient_id or entry_page_id or database.DEFAULT_PAGE_ID)
                 page_obj = database.get_page(target_page_id)
+
+                # Serverless (Vercel) cold-start support: if META_PAGE_ID is explicitly configured
+                # in environment variables, map its inbound events cleanly to the default page row
+                # while still rejecting arbitrary unknown pages (preserving P1-06 tenant isolation).
+                configured_meta_page_id = "".join(ch for ch in (os.getenv("META_PAGE_ID") or "") if ch.isdigit())
+                if not page_obj and configured_meta_page_id and target_page_id == configured_meta_page_id:
+                    # Only the operator-configured page id is auto-provisioned (never an arbitrary
+                    # sender-supplied id), so tenant isolation is preserved. Serverless storage is
+                    # ephemeral, so the row may be missing after a cold start.
+                    try:
+                        database.save_page(
+                            page_id=target_page_id,
+                            name=os.getenv("META_PAGE_NAME", "Gerege AI"),
+                            category="general",
+                            page_access_token=os.getenv("META_PAGE_ACCESS_TOKEN", ""),
+                            verify_token="",
+                            knowledge_json=json.dumps(knowledge_base.load_knowledge(), ensure_ascii=False),
+                            gemini_api_key="",
+                            monthly_token_limit=100000,
+                            is_active=1,
+                        )
+                    except Exception:
+                        logger.exception("Auto-provisioning configured META_PAGE_ID failed")
+                    page_obj = database.get_page(target_page_id)
 
                 # The tenant must exist before anything is written against it.
                 #
@@ -1641,6 +1671,12 @@ async def toggle_human_takeover(sender_id: str, payload: Dict[str, Any], request
         resource_type="session",
         resource_id=str(sender_id),
     )
+    if takeover:
+        try:
+            office_router.publish_office_event("escalation", "Customer requested an operator",
+                                               "Review the customer conversation in GEREGE AI.")
+        except Exception:
+            logger.warning("Office escalation event could not be queued")
     return {"status": "success", "page_id": str(target_page), "is_human_takeover": takeover}
 
 
@@ -2182,6 +2218,81 @@ async def update_knowledge(payload: Dict[str, Any], request: Request, page_id: O
 
     agent.reset_sessions(target_id)
     return {"status": "success", "message": f"{target_id} хуудасны мэдлэгийн сан амжилттай шинэчлэгдлээ!"}
+
+
+@app.post("/api/knowledge/auto-onboard")
+async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page_id: Optional[str] = Query(None)):
+    """1-Click AI Onboarding: түүхий үнийн жагсаалт / FB постоос мэдлэгийн санг автоматаар бөглөж хадгална."""
+    target_id = await core_security.enforce_tenant_scope(
+        request,
+        requested_page_id=page_id or payload.get("page_id"),
+        require_auth=True,
+        permission="knowledge:write",
+    )
+    raw_text = str(payload.get("raw_text") or "").strip()
+    if len(raw_text) < 5:
+        raise HTTPException(status_code=400, detail="Бизнесийн мэдээлэл эсвэл үнийн жагсаалтаа оруулна уу (дор хаяж 5 тэмдэгт).")
+
+    page_obj = database.get_page(target_id)
+    if not page_obj:
+        return JSONResponse(
+            status_code=404,
+            content={"status": "error", "written": False, "page_id": target_id, "message": f"'{target_id}' хуудас олдсонгүй."},
+        )
+
+    import onboarding_service
+
+    extracted = onboarding_service.extract_business_knowledge(
+        raw_text=raw_text,
+        page_name=page_obj.get("name", ""),
+        api_key=page_obj.get("gemini_api_key", ""),
+    )
+
+    existing_kb = page_obj.get("knowledge_json")
+    if isinstance(existing_kb, str):
+        try:
+            existing_kb = json.loads(existing_kb)
+        except Exception:
+            existing_kb = {}
+    if not isinstance(existing_kb, dict):
+        existing_kb = {}
+
+    merged_kb = {
+        **existing_kb,
+        "category": extracted["category"],
+        "company": {**(existing_kb.get("company") or {}), **extracted["company"]},
+        "services": extracted["services"] or existing_kb.get("services") or [],
+        "dramas": extracted["dramas"] or existing_kb.get("dramas") or [],
+        "faqs": extracted["faqs"] or existing_kb.get("faqs") or [],
+    }
+    k_str = json.dumps(merged_kb, ensure_ascii=False, indent=2)
+
+    database.save_page(
+        page_id=target_id,
+        name=page_obj.get("name", "Page"),
+        category=extracted["category"],
+        page_access_token=page_obj.get("page_access_token", ""),
+        verify_token=page_obj.get("verify_token") or "",
+        knowledge_json=k_str,
+        gemini_api_key=page_obj.get("gemini_api_key", ""),
+        monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
+        is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
+    )
+    if target_id == database.DEFAULT_PAGE_ID:
+        knowledge_base.save_knowledge(merged_kb)
+
+    agent.reset_sessions(target_id)
+    slug = page_obj.get("client_username") or target_id
+    return {
+        "status": "success",
+        "mode": extracted["mode"],
+        "category": extracted["category"],
+        "services_count": len(merged_kb["services"]),
+        "faqs_count": len(merged_kb["faqs"]),
+        "knowledge": merged_kb,
+        "demo_path": f"/b/{slug}",
+        "message": f"Амжилттай! {len(merged_kb['services'])} үйлчилгээ, {len(merged_kb['faqs'])} FAQ автоматаар бөглөгдлөө.",
+    }
 
 # -------------------------------------------------------------
 # 11. СИСТЕМИЙН ЭРҮҮЛ МЭНД БА ТҮЛХҮҮРҮҮД
