@@ -21,7 +21,8 @@ load_dotenv(override=True)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-flash-latest")
 
 ESCALATION_KEYWORDS = [
     "хүнтэй ярих", "хүн байна уу", "оператор", "менежер", "гомдол", "хүнтэй холбогдох",
@@ -695,6 +696,7 @@ class AIAgent:
                     reply_text = response.text or ""
                 except Exception as send_err:
                     # F-50-2: redacted — an SDK message can quote the request it was building.
+                    err_str = str(send_err)
                     logger.warning(
                         "Chat session send_message error, refreshing session: %s",
                         ai_readiness.redacted(send_err),
@@ -705,8 +707,16 @@ class AIAgent:
                         tools=agent_tools,
                         temperature=0.7,
                     )
+                    retry_model = self.model_name
+                    if "404" in err_str or "NOT_FOUND" in err_str or "no longer available" in err_str.lower():
+                        for cand in FALLBACK_MODELS:
+                            if cand != self.model_name:
+                                retry_model = cand
+                                self.model_name = cand
+                                logger.warning("Model unavailable; auto-switching Gemini model to %s", cand)
+                                break
                     new_chat = client.chats.create(
-                        model=self.model_name,
+                        model=retry_model,
                         config=config
                     )
                     self.chat_sessions[session_key] = new_chat

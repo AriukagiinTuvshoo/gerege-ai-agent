@@ -213,7 +213,7 @@ def _try_gemini_extract(raw_text: str, page_name: str, api_key: str, model: str)
 {raw_text[:3000]}"""
 
         resp = client.models.generate_content(
-            model=model or "gemini-2.5-flash",
+            model=model or "gemini-3.5-flash-lite",
             contents=prompt,
             config=types.GenerateContentConfig(
                 temperature=0.2,
@@ -279,7 +279,7 @@ def extract_business_knowledge(
     model: str = "",
 ) -> Dict[str, Any]:
     effective_key = (api_key or os.getenv("GEMINI_API_KEY") or "").strip()
-    effective_model = (model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    effective_model = (model or os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
 
     if effective_key:
         ai_result = _try_gemini_extract(raw_text, page_name, effective_key, effective_model)
