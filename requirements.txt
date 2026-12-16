@@ -20,3 +20,4 @@ cryptography>=42.0.0,<56.0.0
 # validator exited 2 with "PyYAML is required" and the step failed. Declared here rather
 # than installed inline in the step, so a local run and CI agree.
 PyYAML>=6.0,<7.0
+pypdf>=5.0.0,<8.0.0

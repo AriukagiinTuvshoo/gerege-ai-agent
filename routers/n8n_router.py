@@ -20,10 +20,12 @@ router = APIRouter(tags=["n8n-bridge"])
 
 class N8nConfigUpdate(BaseModel):
     page_id: Optional[str] = None
-    n8n_webhook_url: str = Field(default="", max_length=500)
+    enabled: Optional[bool] = None
+    n8n_webhook_url: Optional[str] = Field(default=None, max_length=500)
     n8n_webhook_secret: Optional[str] = Field(default=None, max_length=256)
     clear_secret: bool = False
     events: Optional[List[str]] = None
+    features: Optional[Dict[str, bool]] = None
 
 
 class N8nTestRequest(BaseModel):
@@ -31,6 +33,7 @@ class N8nTestRequest(BaseModel):
     n8n_webhook_url: Optional[str] = Field(default=None, max_length=500)
     n8n_webhook_secret: Optional[str] = Field(default=None, max_length=256)
     event: str = Field(default="order.created", max_length=64)
+    run_all: bool = False
 
 
 class N8nActionRequest(BaseModel):
@@ -86,10 +89,13 @@ async def get_n8n_config(request: Request, page_id: Optional[str] = None):
     return {
         "branch_id": target_page_id,
         "branch_name": page_obj.get("name", target_page_id),
+        "enabled": cfg["enabled"],
         "n8n_webhook_url": cfg["webhook_url"],
         "has_n8n_secret": cfg["has_secret"],
         "n8n_webhook_secret_masked": cfg["webhook_secret_masked"],
         "events": cfg["events"],
+        "features": cfg["features"],
+        "health": cfg["health"],
         "supported_events": list(n8n_bridge.SUPPORTED_EVENTS),
         "inbound_action_url": f"{origin}/api/n8n/action" if origin else "/api/n8n/action",
         "global_secret_configured": bool(os.getenv("GEREGE_WEBHOOK_SECRET", "").strip()),
@@ -98,7 +104,7 @@ async def get_n8n_config(request: Request, page_id: Optional[str] = None):
 
 @router.post("/api/n8n/config")
 async def save_n8n_config(payload: N8nConfigUpdate, request: Request):
-    """Per-branch n8n Webhook URL болон шифрлэгдсэн нууц түлхүүр хадгалах."""
+    """Per-branch n8n Webhook URL, feature toggles болон шифрлэгдсэн нууц түлхүүр хадгалах."""
     target_page_id = await core_security.enforce_tenant_scope(
         request,
         requested_page_id=payload.page_id,
@@ -113,6 +119,8 @@ async def save_n8n_config(payload: N8nConfigUpdate, request: Request):
             webhook_secret=payload.n8n_webhook_secret,
             clear_secret=payload.clear_secret,
             events=payload.events,
+            enabled=payload.enabled,
+            features=payload.features,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
@@ -127,7 +135,7 @@ async def save_n8n_config(payload: N8nConfigUpdate, request: Request):
             action="n8n.config.updated",
             resource_type="page",
             resource_id=target_page_id,
-            details={"has_url": bool(cfg["webhook_url"]), "has_secret": cfg["has_secret"], "events": cfg["events"]},
+            details={"enabled": cfg["enabled"], "has_url": bool(cfg["webhook_url"]), "has_secret": cfg["has_secret"], "events": cfg["events"]},
         )
     except Exception as exc:
         logger.warning("n8n config audit skipped: %s", type(exc).__name__)
@@ -136,16 +144,19 @@ async def save_n8n_config(payload: N8nConfigUpdate, request: Request):
         "status": "success",
         "message": "n8n Webhook тохиргоо амжилттай хадгалагдлаа!",
         "branch_id": target_page_id,
+        "enabled": cfg["enabled"],
         "n8n_webhook_url": cfg["webhook_url"],
         "has_n8n_secret": cfg["has_secret"],
         "n8n_webhook_secret_masked": cfg["webhook_secret_masked"],
         "events": cfg["events"],
+        "features": cfg["features"],
+        "health": cfg["health"],
     }
 
 
 @router.post("/api/n8n/test")
 async def test_n8n_webhook(payload: N8nTestRequest, request: Request):
-    """Тухайн салбарын n8n Webhook руу гарын үсэгтэй жишээ JSON тест илгээх."""
+    """Тухайн салбарын n8n Webhook руу гарын үсэгтэй жишээ JSON тест илгээх (single эсвэл run_all)."""
     target_page_id = await core_security.enforce_tenant_scope(
         request,
         requested_page_id=payload.page_id,
@@ -157,14 +168,80 @@ async def test_n8n_webhook(payload: N8nTestRequest, request: Request):
     if not page_obj:
         raise HTTPException(status_code=404, detail=f"'{target_page_id}' салбар олдсонгүй.")
 
+    page_name = str(page_obj.get("name") or target_page_id)
+
+    if payload.run_all:
+        suite = [
+            (
+                "order.created",
+                {
+                    "is_test": True,
+                    "registration_id": 9901,
+                    "customer_name": "VIP Тест Харилцагч",
+                    "phone": "99001122",
+                    "service_or_product": f"{page_name} — VIP Бэлгийн Багц",
+                    "amount": 75000,
+                    "address": "БЗД 13-р хороолол",
+                    "status": "NEW",
+                    "channel": "facebook/instagram",
+                },
+            ),
+            (
+                "chat.escalated",
+                {
+                    "is_test": True,
+                    "sender_id": "meta_test_escalation",
+                    "channel": "facebook/instagram",
+                    "last_message": "Оператортой шууд холбогдоё (Live Test)",
+                    "reason": "live_test_check",
+                },
+            ),
+            (
+                "daily.summary",
+                {
+                    "is_test": True,
+                    **database.get_daily_executive_metrics(page_id=target_page_id),
+                },
+            ),
+        ]
+        results = []
+        for ev_name, ev_data in suite:
+            r = await n8n_bridge.emit_branch_event(
+                branch_id=target_page_id,
+                event=ev_name,
+                data=ev_data,
+                force_url=payload.n8n_webhook_url if payload.n8n_webhook_url else None,
+                force_secret=payload.n8n_webhook_secret if payload.n8n_webhook_secret else None,
+                ignore_event_filter=True,
+            )
+            results.append({
+                "event": ev_name,
+                "ok": bool(r.get("delivered")),
+                "status_code": r.get("status_code", 0),
+                "signed": bool(r.get("signed")),
+                "error": r.get("error") or (r.get("reason") if r.get("skipped") else ""),
+                "response_excerpt": r.get("response_excerpt", ""),
+            })
+        refreshed = n8n_bridge.get_branch_n8n_config(database.get_page(target_page_id))
+        all_ok = all(item["ok"] for item in results)
+        return {
+            "ok": all_ok,
+            "run_all": True,
+            "passed": sum(1 for item in results if item["ok"]),
+            "total": len(results),
+            "results": results,
+            "health": refreshed["health"],
+            "payload_sent": results,
+        }
+
     event_name = payload.event if payload.event in n8n_bridge.SUPPORTED_EVENTS else "order.created"
     sample_data = {
         "is_test": True,
         "registration_id": 9999,
         "customer_name": "Тест Харилцагч",
         "phone": "99001122",
-        "service_or_product": f"{page_obj.get('name', 'Салбар')} — Жишээ Захиалга",
-        "amount": 45000,
+        "service_or_product": f"{page_name} — Жишээ Захиалга",
+        "amount": 75000,
         "status": "NEW",
         "channel": "facebook/instagram",
     }
@@ -176,16 +253,18 @@ async def test_n8n_webhook(payload: N8nTestRequest, request: Request):
         force_secret=payload.n8n_webhook_secret if payload.n8n_webhook_secret else None,
         ignore_event_filter=True,
     )
+    refreshed = n8n_bridge.get_branch_n8n_config(database.get_page(target_page_id))
     return {
         "ok": bool(res.get("delivered")),
         "status_code": res.get("status_code", 0),
         "signed": bool(res.get("signed")),
         "error": res.get("error") or (res.get("reason") if res.get("skipped") else ""),
         "response_excerpt": res.get("response_excerpt", ""),
+        "health": refreshed["health"],
         "payload_sent": res.get("payload")
         or n8n_bridge.build_event_payload(
             branch_id=target_page_id,
-            branch_name=str(page_obj.get("name") or target_page_id),
+            branch_name=page_name,
             event=event_name,
             data=sample_data,
         ),

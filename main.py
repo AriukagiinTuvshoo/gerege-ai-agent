@@ -36,8 +36,9 @@ from core import login_identity as core_login_identity
 from core import secret_guard as core_secret_guard
 from core.pinned_http import download_remote_image
 from core.monitoring import telemetry
-from routers import system_router, automation_router, office_router, copilot_router, n8n_router
+from routers import system_router, automation_router, office_router, copilot_router, n8n_router, integrations_router
 import n8n_bridge
+import sheets_sync
 
 load_dotenv(override=True)
 
@@ -172,6 +173,7 @@ app.include_router(automation_router.router)
 app.include_router(office_router.router)
 app.include_router(copilot_router.router)
 app.include_router(n8n_router.router)
+app.include_router(integrations_router.router)
 
 @app.middleware("http")
 async def telemetry_and_error_tracking_middleware(request: Request, call_next):
@@ -380,6 +382,14 @@ async def notify_manager_telegram(lead_info: Dict[str, Any], page_id: Optional[s
             await n8n_bridge.emit_branch_event(str(target_pid), evt_name, evt_data)
         except Exception as exc:
             logger.warning("n8n registration event skipped: %s", type(exc).__name__)
+        try:
+            await sheets_sync.append_branch_sheet_row(
+                str(target_pid),
+                lead_info,
+                channel=str(lead_info.get("channel") or "web"),
+            )
+        except Exception as exc:
+            logger.warning("google_sheets sync skipped: %s", type(exc).__name__)
     page = database.get_page(target_pid) if target_pid else None
     manager_id = ((page.get("telegram_manager_chat_id") if page else None) or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "")).strip()
     bot_token = ((page.get("telegram_bot_token") if page else None) or os.getenv("TELEGRAM_BOT_TOKEN", "")).strip()
