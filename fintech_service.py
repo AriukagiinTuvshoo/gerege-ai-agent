@@ -6,6 +6,7 @@ import random
 import logging
 import secrets
 import httpx
+from decimal import Decimal
 from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple
 from dotenv import load_dotenv
@@ -19,7 +20,6 @@ logger = logging.getLogger("fintech_service")
 
 # Static qrcodes хавтас бэлтгэх
 STATIC_QR_DIR = os.path.join(os.path.dirname(__file__), "static", "qrcodes")
-os.makedirs(STATIC_QR_DIR, exist_ok=True)
 
 # Монгол улсын томоохон банкуудын албан ёсны Deep Link ба лого тохиргоо
 SUPPORTED_BANKS = [
@@ -134,13 +134,17 @@ def generate_qr_image(text: str, filename: Optional[str] = None) -> Tuple[str, s
 
         # Файлаар хадгалах
         file_url = ""
-        if filename:
-            safe_name = f"{filename}.png"
-            file_path = os.path.join(STATIC_QR_DIR, safe_name)
-            with open(file_path, "wb") as f:
-                f.write(png_bytes)
-            file_url = f"/static/qrcodes/{safe_name}"
-
+        # Serverless filesystems are read-only or ephemeral. The stored data URI
+        # is portable across instances even when the optional local cache fails.
+        if filename and not os.getenv("VERCEL") and os.path.basename(filename) == filename:
+            try:
+                os.makedirs(STATIC_QR_DIR, exist_ok=True)
+                safe_name = f"{filename}.png"
+                with open(os.path.join(STATIC_QR_DIR, safe_name), "wb") as f:
+                    f.write(png_bytes)
+                file_url = f"/static/qrcodes/{safe_name}"
+            except OSError:
+                logger.warning("QR cache unavailable, using inline PNG")
         return data_uri, file_url
     except Exception as e:
         logger.error(f"QR зураг үүсгэхэд алдаа: {type(e).__name__}")
@@ -314,24 +318,33 @@ async def check_qpay_payment_live_detailed(
             if res.status_code == 200:
                 data = res.json()
                 rows = data.get("rows") or []
-                paid_amt = int(float(data.get("paid_amount") or 0))
-                result["paid_amount"] = paid_amt
-                for r in rows:
-                    status_str = str(r.get("payment_status", "")).upper()
-                    row_currency = str(r.get("payment_currency") or expected_currency).upper()
-                    row_amt = int(float(r.get("payment_amount") or 0))
-                    if status_str == "PAID":
-                        if expected_currency and row_currency != expected_currency.upper():
-                            continue
-                        if expected_amount <= 0 or paid_amt >= expected_amount or row_amt >= expected_amount:
-                            result["verified"] = True
-                            result["provider_payment_id"] = str(r.get("payment_id") or r.get("id") or "")
-                            result["paid_amount"] = max(paid_amt, row_amt)
-                            result["currency"] = row_currency
-                            return result
-                if paid_amt > 0 and (expected_amount <= 0 or paid_amt >= expected_amount):
-                    result["verified"] = True
+                # A single provider transaction must cover the exact invoice. Never
+                # attribute aggregate totals or a different currency to a partial row.
+                if expected_amount < 0 or not expected_currency or not isinstance(rows, list):
                     return result
+                for row in rows:
+                    if not isinstance(row, dict) or str(row.get("payment_status")).upper() != "PAID":
+                        continue
+                    currency = str(row.get("payment_currency") or "").strip().upper()
+                    if currency != expected_currency.upper():
+                        continue
+                    if row.get("object_id") is not None and str(row["object_id"]) != str(object_id):
+                        continue
+                    raw_id = row.get("payment_id") or row.get("id")
+                    if type(raw_id) not in (str, int):
+                        continue
+                    payment_id = str(raw_id).strip()
+                    if not payment_id or payment_id.startswith(("SIMULATED_", "MOCK_QPAY_")):
+                        continue
+                    amount = Decimal(str(row.get("payment_amount")))
+                    if not amount.is_finite() or not 0 < amount <= 2**63 - 1 or amount != amount.to_integral_value():
+                        continue
+                    if expected_amount and amount != expected_amount:
+                        continue
+                    if data.get("paid_amount") is not None and Decimal(str(data["paid_amount"])) != amount:
+                        continue
+                    return {"verified": True, "provider_payment_id": payment_id,
+                            "paid_amount": int(amount), "currency": currency}
     except Exception as e:
         logger.error(f"QPay Payment Check Exception: {type(e).__name__}")
     return result
@@ -363,13 +376,14 @@ async def create_payment_order(
     description: str = "Үйлчилгээний төлбөр",
     sender_id: Optional[str] = None,
     channel: str = "web",
-    base_url: str = ""
+    base_url: str = "",
+    reserved_invoice_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     QPay v2 эсвэл Smart Sandbox горимоор найдвартай төлбөрийн нэхэмжлэх, QR код, Deep link үүсгэх
     """
     import uuid
-    invoice_id = f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:6].upper()}"
+    invoice_id = reserved_invoice_id or f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:20].upper()}"
 
     # Хуудасны мэдээлэл болон QPay тохиргоог шалгах
     base_url = os.getenv("PUBLIC_BASE_URL", "").strip() or base_url
@@ -382,12 +396,14 @@ async def create_payment_order(
     deep_links = []
     is_live = False
     qpay_invoice_id = None
+    provider_attempted = False
 
     # 1. Албан ёсны QPay эрх тохируулагдсан бол бодит API дуудах
     if qpay_user and qpay_pass and qpay_code:
         token = await get_qpay_token(qpay_user, qpay_pass)
         if token:
             callback = f"{base_url.rstrip('/')}/api/fintech/qpay/callback?invoice_id={invoice_id}"
+            provider_attempted = True
             live_res = await create_qpay_invoice_live(
                 token=token,
                 invoice_code=qpay_code,
@@ -412,8 +428,9 @@ async def create_payment_order(
                         })
 
     # 2. Хэрэв шууд QPay түлхүүр хараахан байхгүй бол Smart Simulator / Sandbox горимоор стандарт QR & Deep Links үүсгэх
-    if not qr_text and is_production_mode():
-        return {"success": False, "is_live_qpay": False, "message": "QPay нэхэмжлэх үүссэнгүй. Салбарын холболтыг шалгана уу."}
+    if not qr_text and (is_production_mode() or os.getenv("VERCEL")):
+        return {"success": False, "is_live_qpay": False, "safe_to_release": not provider_attempted,
+                "message": "QPay нэхэмжлэх үүссэнгүй. Салбарын холболтыг шалгана уу."}
     if not qr_text:
         # Стандарт Монгол QPay payload формат
         qr_text = f"qpay://payment?invoice_id={invoice_id}&amount={amount}&merchant={page_id}&desc={description}"
@@ -467,7 +484,7 @@ def create_payment_order_sync(
     Синхрон (Sync) горимоор найдвартай төлбөрийн нэхэмжлэх, QR код, Deep link үүсгэх
     """
     import uuid
-    invoice_id = f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:6].upper()}"
+    invoice_id = f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:20].upper()}"
 
     base_url = os.getenv("PUBLIC_BASE_URL", "").strip() or base_url
     page = database.get_page(page_id) or {}
@@ -516,7 +533,7 @@ def create_payment_order_sync(
         except Exception as e:
             logger.error(f"QPay Sync Invoice Exception: {type(e).__name__}")
 
-    if not qr_text and is_production_mode():
+    if not qr_text and (is_production_mode() or os.getenv("VERCEL")):
         return {"success": False, "is_live_qpay": False, "message": "QPay нэхэмжлэх үүссэнгүй. Салбарын холболтыг шалгана уу."}
     if not qr_text:
         qr_text = f"qpay://payment?invoice_id={invoice_id}&amount={amount}&merchant={page_id}&desc={description}"
@@ -639,13 +656,19 @@ async def process_successful_payment(
             "audit_recorded": None,
         }
 
-    page_id = inv.get("page_id", database.DEFAULT_PAGE_ID)
+    page_id = inv.get("page_id")
+    provider_payment_id = str(provider_payment_id or "").strip() or None
+    if (inv.get("status") != "PENDING" or not page_id or not str(page_id).strip()
+            or (inv.get("amount") or 0) <= 0
+            or ((is_production_mode() or os.getenv("VERCEL"))
+                and (callback_verified != 1 or not inv.get("qpay_invoice_id")))
+            or (callback_verified and (not provider_payment_id
+                or provider_payment_id.startswith(("SIMULATED_", "MOCK_QPAY_"))))):
+        return {"success": False, "message": "Төлбөр баталгаажсангүй.", "audit_recorded": None}
 
-    if inv.get("status") != "PENDING" or not page_id:
-        return {"success": False, "message": "Нэхэмжлэх төлөх боломжгүй.", "audit_recorded": None}
-
-    # Idempotency & Replay Lock: concurrent callback-ууд давхар баримт олгохоос хамгаална
-    if not database.claim_notification_lock(
+    # Verified callbacks rely on the atomic pending transition + provider lock in
+    # mark_invoice_paid. A separate lock would survive a rollback and block retries.
+    if not callback_verified and not database.claim_notification_lock(
         f"qpay_paid:{invoice_id}",
         page_id=page_id,
         channel="qpay",
@@ -672,14 +695,6 @@ async def process_successful_payment(
     sender_id = inv.get("sender_id", "")
     channel = inv.get("channel", "web")
     description = inv.get("description", "Үйлчилгээний төлбөр")
-
-    if not provider_payment_id and isinstance(callback_data, dict):
-        provider_payment_id = str(
-            callback_data.get("provider_payment_id")
-            or callback_data.get("payment_id")
-            or callback_data.get("qpay_payment_id")
-            or ""
-        ).strip() or None
 
     # Only the transaction that actually settles this invoice may issue a receipt.
     updated_inv = database.mark_invoice_paid(
@@ -750,16 +765,18 @@ async def process_successful_payment(
     # 3. CRM бүртгэлд бүртгэх / төлөв шинэчлэх
     phone_clean = (sender_id or "").replace("meta_", "").replace("tg_", "") or "Утас бүртгэлгүй"
     lead_name = "QPay Харилцагч"
-    reg_id = database.save_registration(
-        name=lead_name,
-        phone=phone_clean,
-        service=f"QPay: {description} ({amount:,.0f}₮)",
-        channel=channel,
-        sender_id=sender_id,
-        notes=f"Төлбөр төлөгдсөн (QPay: {invoice_id}). {receipt_status}",
-        status="verified",
-        page_id=page_id
-    )
+    reg_id = database.linked_lead_id(page_id, invoice_id)
+    if reg_id is None:
+        reg_id = database.save_registration(
+            name=lead_name,
+            phone=phone_clean,
+            service=f"QPay: {description} ({amount:,.0f}₮)",
+            channel=channel,
+            sender_id=sender_id,
+            notes=f"Төлбөр төлөгдсөн (QPay: {invoice_id}). {receipt_status}",
+            status="verified",
+            page_id=page_id
+        )
 
     # 4. CSV болон файлын синхрон хийх
     try:

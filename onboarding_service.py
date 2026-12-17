@@ -46,7 +46,7 @@ def detect_category(text: str) -> str:
         return "realestate"
     if any(w in t for w in ["кино", "драма", "drama", "vip суваг", "цуврал"]):
         return "entertainment"
-    if any(w in t for w in ["дэлгүүр", "бэлэг", "шоколад", "shop", "бараа", "хувцас", "гутал", "хүргэлт", "захиалга", "размер", "өнгө"]):
+    if any(w in t for w in ["гар урлал", "handmade", "hand made", "дэлгүүр", "бэлэг", "шоколад", "shop", "бараа", "хувцас", "гутал", "хүргэлт", "захиалга", "размер", "өнгө"]):
         return "shop"
     return "general"
 
@@ -54,7 +54,7 @@ def detect_category(text: str) -> str:
 
 _MONEY = re.compile(r"(?<!\d)(\d{1,3}(?:[, .]\d{3})+|\d+)\s*(₮|төг(?:рөг)?|mnt|[kк]\b)", re.I)
 _TONE = {
-    "shop": "Бараа, тоо, хүргэлтийг тодруул. Бэлэг бол хэнд, төсөв, хугацаанд тохирох сонголт санал болго. 🎁",
+    "shop": "Гар урлалын захиалгад загвар, зураг, бэлэн болох өдрийг тодруул. Хугацааг баталгаагүй бол бүү амла. Бараа, тоо, хүргэлтийг тодруул. Бэлэг бол хэнд, төсөв, хугацаанд тохирох сонголт санал болго. 🎁",
     "cargo": "Тариф асуувал чиглэл, жин, хэмжээг тодруул. Ачаа хайвал зөвхөн кодыг асуу. Баталгаагүй байршил, хугацаа бүү амла. 📦",
     "salon": "Үйлчилгээ, өдөр, цагийг тодруул. Сул цагийг шалгасны дараа батална. 🌿",
     "clinic": "Үзлэгийн төрөл, цагийг тодруул. Онош бүү тавь. Хувийн мэдээлэл нэхэхгүй.",
@@ -101,6 +101,17 @@ def parse_business_post(raw_text, page_name=""):
     for line in text.splitlines():
         line = line.strip(" .,-–—*")
         if not line:
+            continue
+        # A named delivery rule belongs to a product, never to a new SKU.
+        delivery = re.fullmatch(r"(.+?)\s+(хүргэлт\s*:.+)", line, re.I)
+        if delivery:
+            target = delivery[1].casefold()
+            hits = [row for row in services if row["name"].casefold() == target
+                    or row["name"].casefold().endswith(" " + target)]
+            if len(hits) == 1:
+                hits[0]["description"] = (hits[0]["description"] + " · " + delivery[2]).strip(" ·")
+            else:
+                notes.append(line)
             continue
         price = _MONEY.search(line)
         if price and len(price[1]) <= 15 and not rule.match(line) and not re.match(r"^(?:утас|хаяг)\b", line, re.I):
@@ -294,3 +305,40 @@ def extract_business_knowledge(
     if local["services"] or not effective_key:
         return local
     return _try_gemini_extract(raw_text, page_name, effective_key, effective_model) or local
+
+
+def catalog_review(existing, draft, merged):
+    """Review this branch's projected catalog without writing or sharing full prior records."""
+    def key(row):
+        return str(row.get("name") or row.get("title") or "").strip().casefold()
+
+    def price(row):
+        return str(row.get("price") or row.get("episodes") or "").strip()
+
+    def plain_amount(value):
+        return re.sub(r"[,₮\s]", "", value)
+
+    old = {key(row): row for row in existing.get("services") or existing.get("dramas") or []}
+    seen, notes = set(), []
+    for item in draft["services"]:
+        name = item["name"]
+        ident = key(item)
+        if ident in seen:
+            notes.append(f"{name} давхар орсон байна. Хадгалахаас өмнө нэг мөр болгоорой.")
+        seen.add(ident)
+        previous = old.get(ident)
+        if previous and plain_amount(price(previous)) != plain_amount(price(item)):
+            notes.append(f"{name} · Өмнөх үнэ {price(previous)[:48]} → шинэ үнэ {price(item)}")
+        if previous and previous.get("description") and not item.get("description"):
+            notes.append(f"{name} · Өмнөх тайлбар арилна. Хүргэлт, хөнгөлөлтөө дахин оруулна уу.")
+        for n in dict.fromkeys(re.findall(r"(\d+)\s*[-–]?\s*(?:аас|ээс|оос|өөс)\s+(?:дээш|илүү)", item.get("description", ""), re.I)):
+            notes.append(f"{name} · Яг {n} ширхэгт нөхцөл үйлчлэх үү? Босгоо бүхэл тоогоор тодорхой бичээрэй.")
+    rows = merged.get("services", [])
+    general = [price(r) for r in rows if key(r) in {"хүргэлт", "хот доторх хүргэлт", "хүргэлтийн үнэ", "хүргэлтийн төлбөр"}
+               and price(r)]
+    if general and any("хүргэлт" in str(r.get("description", "")).casefold() for r in rows):
+        notes.append(f"Ерөнхий хүргэлт {general[0][:48]}. Бараа тус бүрийн нөхцөлтэй давхцах эсэхийг шалгаарай.")
+    if not (merged.get("company") or {}).get("phone"):
+        notes.append("Ажилтантай холбогдох утас дутуу байна.")
+    return {"added": len(seen - old.keys()), "updated": len(seen & old.keys()),
+            "retained": len(old.keys() - seen), "warnings": list(dict.fromkeys(notes))}

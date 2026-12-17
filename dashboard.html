@@ -1037,6 +1037,17 @@
           </div>
         </div>
 
+        <section class="rounded-2xl border border-stone-200 bg-white p-4 mb-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-bold">Захиалга ба төлбөр</h3>
+            <select id="sales-days" aria-label="Тайлангийн хугацаа" onchange="loadFintechData()" class="rounded-lg border p-2 text-sm">
+              <option value="7">7 хоног</option><option value="30">30 хоног</option><option value="90">90 хоног</option>
+            </select>
+          </div>
+          <p id="sales-summary" aria-live="polite" class="my-3 text-sm leading-6 text-emerald-900"></p>
+          <p class="text-xs text-stone-500">Сонгосон хугацаанд бүртгэсэн захиалгатай холбосон нэхэмжлэхийг тооцно. Чатын тоо нь давхардалгүй харилцагч. Туршилтын чат орохгүй.</p>
+          <p id="sales-meter" class="mt-2 text-sm font-semibold" role="status"></p>
+        </section>
         <!-- 4 KPI Metrics Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 flex items-center gap-4">
@@ -3291,6 +3302,7 @@
         <a href="/signup" class="flex justify-center items-center gap-2 text-sm font-semibold rounded-xl min-h-[46px] border border-stone-300 bg-white hover:bg-stone-50 text-stone-900">
           <i class="fa-brands fa-google text-emerald-800"></i> Google-ээр нэвтрэх / Бүртгүүлэх
         </a>
+        <a class="block text-center text-emerald-800 underline py-2 text-sm" href="/sales/demo">Бүртгэлгүй турших · Багцын үнэ</a>
         <form id="form-login-client" onsubmit="handleClientLoginSubmit(event)" class="space-y-4 text-xs">
           <div>
             <label class="text-stone-800 block mb-1.5 font-semibold">Салбарын нэр эсвэл нэвтрэх код:</label>
@@ -3682,7 +3694,12 @@
           if (!d.services.length) add('Тусдаа үнэ олдсонгүй', 'Барааны нэр, үнэ, ₮ тэмдгийг нэг мөрөнд оруулна уу.');
           for (const faq of d.faqs) add(faq.question,faq.answer);
           add('Харилцах хэв маяг', data.guidance);
-          if (/дээш|илүү/.test(raw)) add('Тоо ширхэгийн босгоо шалгаарай', 'Яг хэдээс эхлэхийг “5 болон түүнээс олон” гэх мэтээр тодорхой бичээрэй.');
+          if (data.review) {
+            const {added,updated,retained,warnings} = data.review;
+            add('Хадгалбал юу өөрчлөгдөх вэ?', 'Шинэ ' + added + ' · Шинэчлэх ' + updated + ' · Хэвээр үлдэх ' + retained);
+            if (warnings.length) add('Нягтлах зүйл · ' + warnings.length, 'Зөрүүтэй бол эх текстээ засаад дахин задлаарай.');
+            for (const note of warnings) add('⚠ ' + note);
+          }
           importCategory.value = d.category;
           draftRevision = data.revision;
           previewPanel.hidden = false;
@@ -3920,26 +3937,47 @@
       }
 
     // ==================== FINTECH & QPAY v2 MODULE ====================
+    let financeRequest = 0;
     async function loadFintechData() {
-      const pidQuery = activePageId ? `?page_id=${encodeURIComponent(activePageId)}` : '';
-      try {
-        const sumRes = await fetch('/api/fintech/summary' + pidQuery);
-        if (sumRes.ok) {
-          const sum = await sumRes.json();
-          document.getElementById('fintech-total-rev').textContent = (sum.total_revenue || 0).toLocaleString() + ' ₮';
-          document.getElementById('fintech-today-rev').textContent = (sum.today_revenue || 0).toLocaleString() + ' ₮';
-          document.getElementById('fintech-pending-count').textContent = (sum.pending_count || 0) + ' нэхэмжлэх';
-          document.getElementById('fintech-ebarimt-count').textContent = (sum.issued_count || 0) + ' баримт';
-        }
-
-        const invRes = await fetch('/api/fintech/invoices?limit=50' + (activePageId ? `&page_id=${encodeURIComponent(activePageId)}` : ''));
-        if (invRes.ok) {
-          const invoices = await invRes.json();
-          renderInvoicesTable(invoices);
-        }
-      } catch (e) {
-        console.error('loadFintechData error:', e);
+      const run = ++financeRequest;
+      const page = activePageId;
+      const current = () => run === financeRequest && activePageId === page;
+      const query = 'page_id=' + encodeURIComponent(page);
+      const summary = document.getElementById('sales-summary');
+      const meter = document.getElementById('sales-meter');
+      const days = document.getElementById('sales-days').value;
+      const fields = ['total-rev','today-rev','pending-count','ebarimt-count'];
+      fields.forEach(key => document.getElementById('fintech-' + key).textContent = '—');
+      summary.textContent = 'Уншиж байна…';
+      meter.textContent = '';
+      renderInvoicesTable([]);
+      async function read(path) {
+        const response = await fetch('/api/fintech/' + path, {cache:'no-store'});
+        if (!response.ok) throw new Error('finance');
+        return response.json();
       }
+      const [totals, rows, report] = await Promise.allSettled([
+        read('summary?' + query), read('invoices?limit=50&' + query), read('funnel?' + query + '&days=' + days)
+      ]);
+      if (!current()) return;
+      if (totals.status === 'fulfilled') {
+        const sum = totals.value;
+        const values = [sum.total_revenue.toLocaleString() + ' ₮',sum.today_revenue.toLocaleString() + ' ₮',
+          sum.pending_count + ' нэхэмжлэх',sum.issued_count + ' баримт'];
+        fields.forEach((key,i) => document.getElementById('fintech-' + key).textContent = values[i]);
+      } else showToast('Орлогын дүнг авч чадсангүй.', 'error');
+      if (rows.status === 'fulfilled') renderInvoicesTable(rows.value);
+      else document.getElementById('invoices-table-body').innerHTML = '<tr><td colspan="8">Нэхэмжлэх уншсангүй. Дахин шинэчилнэ үү.</td></tr>';
+      if (report.status !== 'fulfilled') {
+        summary.textContent = 'Салбарын тайланг уншсангүй. Дахин шинэчилнэ үү.';
+        return;
+      }
+      const f = report.value, m = f.meter;
+      const percent = f.invoiced ? (100 * f.paid / f.invoiced).toFixed(1) + '%' : 'өгөгдөлгүй';
+      summary.textContent = `Чат ${f.chats} · Бүртгэл ${f.leads} · Нэхэмжилсэн ${f.invoiced} · Хүлээгдэж буй ${f.pending} · Төлсөн ${f.paid} (${percent}) · Буцаалт ${f.refunded} · Баталгаажсан ${f.revenue.toLocaleString()} ₮`;
+      meter.textContent = f.configured ? 'QPay тохиргоо бүрэн · Холболтыг гүйлгээгээр шалгана' : 'QPay тохиргоо дутуу';
+      if (m.limit) meter.textContent += ` · ${m.plan} · ${m.month} · Meta, Telegram AI хариулт ${m.used}/${m.limit}` +
+        (m.warning === 100 ? ' · Ажилтанд шилжинэ' : m.warning ? ` · ${m.warning}% хүрлээ` : '');
     }
 
     function renderInvoicesTable(invoices) {
@@ -3954,7 +3992,8 @@
       tbody.innerHTML = invoices.map(inv => {
         const isPaid = inv.status === 'PAID';
         const simulated = /^(SIMULATED_|MOCK_QPAY_)/.test(inv.provider_payment_id || '');
-        const statusBadge = simulated ? '<span class="font-bold text-stone-600">Туршилт</span>' : isPaid
+        const statusBadge = inv.status === 'REFUNDED' ? 'Буцаагдсан' :
+          inv.status === 'CANCELLED' ? 'Цуцалсан' : simulated ? '<span class="font-bold text-stone-600">Туршилт</span>' : isPaid
           ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✓ Төлөгдсөн</span>`
           : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏳ Хүлээгдэж буй</span>`;
 
@@ -3968,7 +4007,7 @@
           <tr class="hover:bg-stone-50/80 transition">
             <td class="p-3.5 text-stone-500 font-mono text-[11px] whitespace-nowrap">${dateStr}</td>
             <td class="p-3.5 font-mono font-semibold text-stone-900">
-              <a href="/pay/${inv.invoice_id}" target="_blank" class="hover:text-emerald-600 hover:underline flex items-center gap-1">
+              <a href="/pay/${encodeURIComponent(inv.invoice_id)}" target="_blank" class="hover:text-emerald-600 hover:underline flex items-center gap-1">
                 <span>${escapeHtml(inv.invoice_id)}</span>
                 <i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-stone-400"></i>
               </a>
@@ -3979,14 +4018,9 @@
             <td class="p-3.5 whitespace-nowrap">${statusBadge}</td>
             <td class="p-3.5 whitespace-nowrap">${lotteryBadge}</td>
             <td class="p-3.5 text-right whitespace-nowrap space-x-1">
-              <a href="/pay/${inv.invoice_id}" target="_blank" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold inline-flex items-center gap-1">
+              <a href="/pay/${encodeURIComponent(inv.invoice_id)}" target="_blank" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-semibold inline-flex items-center gap-1">
                 <span>Хуудас</span>
               </a>
-              ${!isPaid && isAdmin() ? `
-                <button data-invoice-id="${escapeHtml(inv.invoice_id)}" onclick="simulateInvoicePayment(this.dataset.invoiceId)" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1" title="Туршилтын төлбөр">
-                  <span>⚡ Төлөх (Sim)</span>
-                </button>
-              ` : ''}
             </td>
           </tr>
         `;
@@ -4011,7 +4045,11 @@
       }
     }
 
-    function openCreateInvoiceModal() {
+    let invoiceTarget = null;
+    function openCreateInvoiceModal(leadId = null) {
+      invoiceTarget = {page: activePageId, leadId};
+      document.getElementById('manual-inv-amount').value = '';
+      document.getElementById('manual-inv-desc').value = leadId ? 'Захиалга #' + leadId : 'Үйлчилгээний төлбөр';
       document.getElementById('create-invoice-modal').classList.remove('hidden');
     }
     function closeCreateInvoiceModal() {
@@ -4019,6 +4057,8 @@
     }
 
     async function submitManualInvoice() {
+      const target = invoiceTarget;
+      if (!target || target.page !== activePageId) return closeCreateInvoiceModal();
       const amountInput = document.getElementById('manual-inv-amount');
       const descInput = document.getElementById('manual-inv-desc');
       const btn = document.getElementById('btn-submit-manual-inv');
@@ -4040,11 +4080,13 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             page_id: activePageId,
+            ...(target.leadId ? {lead_id: target.leadId} : {}),
             amount: amount,
             description: desc
           })
         });
         const inv = await res.json();
+        if (target.page !== activePageId || target !== invoiceTarget) return;
         // Phase 56 (F-56-6). The response was parsed and then ignored: the success toast below
         // fired for a 404 (no such page), a 400 (the amount was not a number) and a 500 alike, and
         // `inv.pay_url` was undefined in all three - so the operator was told an invoice had been
@@ -4932,6 +4974,7 @@
           </td>
           <td class="p-3.5 text-stone-400 text-[11px]">${escapeHtml(item.created_at || '')}</td>
           <td class="p-3.5 text-right">
+            ${['new','шинэ','contacted'].includes(item.status) && item.channel !== 'preview' ? `<button class="p-2 text-xs font-bold text-emerald-800" onclick="openCreateInvoiceModal(${Number(item.id)})">QPay</button>` : ''}
             <button data-notes="${escapeHtml(item.notes || '')}" onclick="viewLeadNotes(this.dataset.notes)" class="text-stone-500 hover:text-white" title="Тэмдэглэл харах">
               <i class="fa-regular fa-comment-dots text-sm"></i>
             </button>
@@ -5308,11 +5351,15 @@
     }
 
     // ==================== KNOWLEDGE & LINKS ====================
+    let knowledgeRequest = 0;
     async function loadKnowledge() {
       if (!currentUser) return;
+      const pid = activePageId, seq = ++knowledgeRequest;
       try {
-        const res = await fetch('/api/knowledge?page_id=' + encodeURIComponent(activePageId));
+        const res = await fetch('/api/knowledge?page_id=' + encodeURIComponent(pid));
+        if (!res.ok) throw new Error('knowledge');
         const data = await res.json();
+        if (!currentUser || activePageId !== pid || seq !== knowledgeRequest) return;
 
         // Links
         const links = data.links || {};
@@ -5353,7 +5400,8 @@
         const faqs = data.faqs || [];
         document.getElementById('kb-faqs').value = faqs.map(f => `${f.question || f.q || ''} -> ${f.answer || f.a || ''}`).join('\n');
       } catch (err) {
-        console.error(err);
+        if (currentUser && pid === activePageId && seq === knowledgeRequest)
+          showToast('Салбарын мэдээллийг уншиж чадсангүй. Дахин ачаална уу.', 'error');
       }
     }
 

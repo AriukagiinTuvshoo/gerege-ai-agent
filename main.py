@@ -24,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 import httpx
 
 import database
+from core import reply_meter
 from core.channel_settings import channel_env
 from core import signup_store
 import agent
@@ -352,7 +353,7 @@ async def send_meta_message(
                     err_info["error_type"] = "invalid_response"
                 _safe_webhook_audit("meta_send_result", err_info, page_id=page_id)
             else:
-                logger.info(f"Meta Graph API status: {res.status_code} (Sent to {recipient_id})")
+                logger.info(f"Meta Graph API status: {res.status_code}")
                 _safe_webhook_audit(
                     "meta_send_result",
                     {"status_code": 200, "ok": True, "graph_ver": graph_ver, "text_len": len(text)},
@@ -815,7 +816,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
 
                 if (user_text or image_bytes) and sender_id:
                     result = await asyncio.to_thread(
-                        agent.process_message,
+                        reply_meter.process, agent.process_message, mid or (postback or {}).get("mid"),
                         text=user_text,
                         image_bytes=image_bytes,
                         sender_id=f"meta_{sender_id}",
@@ -824,7 +825,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                     )
                     reply_text = result.get("reply", "")
                     if reply_text:
-                        await _dispatch_webhook_task(background_tasks, send_meta_message, sender_id, reply_text, page_token, target_page_id)
+                        await _dispatch_webhook_task(background_tasks, reply_meter.deliver, result.get("_reply_ticket"), send_meta_message, sender_id, reply_text, page_token, target_page_id)
                     if result.get("registered") and result.get("reg_info"):
                         await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
 
@@ -1063,7 +1064,7 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
 
             # 2. Энгийн харилцагчийн AI чатбот хариу (Текст болон Дуут зурвас)
             result = await asyncio.to_thread(
-                agent.process_message,
+                reply_meter.process, agent.process_message, update_id,
                 text=user_text,
                 audio_bytes=voice_bytes,
                 audio_mime="audio/ogg" if message.get("voice") else "audio/mpeg",
@@ -1073,7 +1074,7 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
             )
             reply_text = result.get("reply", "")
             if reply_text:
-                await _dispatch_webhook_task(background_tasks, send_telegram_message, chat_id, reply_text, target_page_id)
+                await _dispatch_webhook_task(background_tasks, reply_meter.deliver, result.get("_reply_ticket"), send_telegram_message, chat_id, reply_text, target_page_id)
             if result.get("registered") and result.get("reg_info"):
                 await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
                 
@@ -2525,6 +2526,7 @@ async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page
     revision = hashlib.sha256(json.dumps([target_id, original, raw_text, page_obj.get("category"), extracted["category"], page_obj.get("name")]).encode()).hexdigest()
     if payload.get("preview") is True:
         return {"status": "preview", "revision": revision, "draft": extracted,
+                "review": onboarding_service.catalog_review(existing_kb, extracted, merged_kb),
                 "guidance": onboarding_service.describe_business(extracted).splitlines()[1]}
     if payload.get("revision") != revision:
         raise HTTPException(409, "Мэдээлэл өөрчлөгдсөн байна. Дахин задалж шалгана уу.")
@@ -3123,8 +3125,10 @@ async def qpay_webhook_callback(request: Request, invoice_id: Optional[str] = Qu
         body = await request.json()
     except Exception:
         body = {}
+    if not isinstance(body, dict):
+        return Response(status_code=400)
     inv_id = invoice_id or request.query_params.get("qpay_payment_id") or body.get("sender_invoice_no") or body.get("invoice_id")
-    if not inv_id:
+    if not isinstance(inv_id, str) or not inv_id.strip() or len(inv_id) > 128:
         return JSONResponse(status_code=400, content={"error": "invoice_id missing"})
 
     inv = database.get_invoice(inv_id)
@@ -3145,6 +3149,9 @@ async def qpay_webhook_callback(request: Request, invoice_id: Optional[str] = Qu
         return Response(content="INVALID_INVOICE", status_code=400)
     if body.get("object_id") and qpay_obj_id and str(body["object_id"]) != str(qpay_obj_id):
         return Response(content="INVOICE_MISMATCH", status_code=400)
+
+    if not isinstance(inv.get("amount"), int) or inv["amount"] <= 0:
+        return Response(content="INVALID_AMOUNT", status_code=400)
 
     # 2. Credential & Provider Verification (Fail-Closed)
     allow_mock_callback = (
@@ -3276,6 +3283,20 @@ async def get_fintech_summary_api(request: Request, page_id: Optional[str] = Que
         permission="fintech:read",
     )
     return database.get_fintech_summary(pid)
+
+@app.get("/api/fintech/funnel")
+async def branch_funnel(request: Request, page_id: str, days: int = 7):
+    pid = await core_security.enforce_tenant_scope(
+        request, requested_page_id=page_id, require_auth=True, permission="fintech:read")
+    if not pid or days not in (7, 30, 90):
+        raise HTTPException(400, "Салбар, хугацааг шалгана уу.")
+    page = database.get_page(pid)
+    if not page:
+        raise HTTPException(404, "Салбар олдсонгүй.")
+    return {**database.order_funnel(pid, days), "meter": reply_meter.status(pid),
+            "configured": all(page.get(k) or channel_env(pid, k.upper())
+                              for k in ("qpay_username", "qpay_password", "qpay_invoice_code"))}
+
 
 @app.get("/api/fintech/invoices")
 async def get_fintech_invoices_api(
@@ -3426,15 +3447,34 @@ async def create_invoice_manual_api(
             status_code=404,
             detail=f"'{page_id}' хуудас олдсонгүй - ямар ч нэхэмжлэх үүсгэсэнгүй.",
         )
+    pid = page_id or database.DEFAULT_PAGE_ID
+    sender = _payload_text(payload, "sender_id", "admin_manual")
+    options = {}
+    if "lead_id" in payload:
+        import secrets
+        lead_id = _payload_int(payload, "lead_id", 0)
+        lead = database.get_lead_by_id(lead_id)
+        if not lead or str(lead["page_id"]) != str(pid):
+            raise HTTPException(404, "Захиалга олдсонгүй.")
+        if core_security.is_production_mode():
+            merchant = database.get_page(pid)
+            if not all(merchant.get(k) or channel_env(pid, k.upper())
+                       for k in ("qpay_username", "qpay_password", "qpay_invoice_code")):
+                raise HTTPException(409, "Энэ салбарын QPay тохиргоо дутуу байна.")
+        reserved = "QP-" + secrets.token_hex(14)
+        if not database.reserve_order_invoice(pid, lead_id, reserved):
+            raise HTTPException(409, "Захиалгын төлөв эсвэл өмнөх нэхэмжлэхийг шалгана уу.")
+        options["reserved_invoice_id"] = reserved
+        sender = lead.get("sender_id") or "admin_manual"
     order = await fintech_service.create_payment_order(
-        page_id=page_id or database.DEFAULT_PAGE_ID,
-        amount=amount,
-        description=desc,
-        sender_id=_payload_text(payload, "sender_id", "admin_manual"),
-        channel="manual",
-        base_url=base_url
+        page_id=pid, amount=amount, description=desc, sender_id=sender,
+        channel="manual", base_url=base_url, **options
     )
     if order.get("success") is False:
+        if options and order.get("safe_to_release"):
+            from core.signup_store import transaction
+            with transaction() as cur:
+                cur.execute("DELETE FROM order_invoices WHERE page_id=? AND invoice_id=?", (pid, reserved))
         raise HTTPException(status_code=502, detail=order["message"])
     return order
 
@@ -4348,6 +4388,13 @@ async def voice_chat_endpoint(
     if result.get("registered") and result.get("reg_info"):
         await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], pid)
     return result
+
+@app.get("/sales/demo", response_class=HTMLResponse)
+async def sales_demo():
+    """Public, standalone examples. No credentials, tenant data or API calls."""
+    from pathlib import Path
+    return (Path(__file__).parent / "static" / "sales.html").read_text(encoding="utf-8")
+
 
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)

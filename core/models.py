@@ -6,6 +6,7 @@ from datetime import datetime
 from sqlalchemy import (
     Column,
     Integer,
+    BigInteger,
     func,
     text,
     String,
@@ -483,3 +484,19 @@ class SignupTicket(Base):
     digest = Column(String(64), primary_key=True)
     payload = Column(Text, nullable=False)
     expires = Column(Integer, nullable=False)
+
+
+class ReplyMeter(Base):
+    __tablename__ = "reply_meter"
+    page_id = Column(String(128), PageFK(), primary_key=True)
+    event_hash = Column(String(64), primary_key=True)
+    period = Column(String(7), nullable=False)
+    expires = Column(BigInteger, nullable=False)
+    __table_args__ = (Index("ix_reply_period", "page_id", "period", "expires"),)
+
+
+class OrderInvoice(Base):
+    __tablename__ = "order_invoices"
+    lead_id = Column(Integer, ForeignKey("registrations.id", ondelete="CASCADE"), primary_key=True)
+    page_id = Column(String(128), nullable=False)
+    invoice_id = Column(String(96), unique=True, nullable=False)

@@ -82,3 +82,87 @@ def test_inactive_branch_does_not_record_chat(client):
     result = main.agent.process_message(text="hello", sender_id="test", channel="web", page_id=BRANCH)
     assert not result["registered"] and result["model"] == "unavailable"
     assert not database.get_conversation_history("test", page_id=BRANCH)
+
+
+def test_sales_demo_no_branch_data(client):
+    res = client.get("/sales/demo")
+    assert res.status_code == 200
+    assert "Туршилтын горим" in res.text and 'href="/signup"' in res.text
+    assert all(x not in res.text for x in (BRANCH, "sentinel", "/api/", "fetch("))
+    assert TestClient(main.app).get("/sales/demo").text == res.text
+
+
+def test_import_preview_compares_only_own_catalog(client):
+    previous = {"company":{"phone":"99999999"}, "services":[
+        {"name":"Шоколад", "price":"10,000₮"},
+        {"name":"Хот доторх хүргэлт", "price":"5,000₮"}]}
+    assert client.post("/api/knowledge", json=previous).status_code == 200
+    before = database.get_page(BRANCH)["knowledge_json"]
+    url = "/api/knowledge/auto-onboard"
+    data = {"preview":True, "raw_text":"Шоколад — 15,000₮\n5-аас дээш авбал 12,000₮\nХүргэлт үнэгүй\nБагц — 38,000₮"}
+    result = client.post(url, json=data)
+    assert result.status_code == 200
+    review = result.json()["review"]
+    assert (review["added"], review["updated"], review["retained"]) == (1,1,1)
+    assert all(term in " ".join(review["warnings"]) for term in ["10,000₮","15,000₮","5,000₮","Яг 5"])
+    assert "sentinel" not in result.text
+    assert client.post(url, params={"page_id":database.DEFAULT_PAGE_ID}, json=data).status_code == 403
+    assert database.get_page(BRANCH)["knowledge_json"] == before
+
+
+@pytest.mark.parametrize("pid,company,amount", [
+    (BRANCH, "Аясгалант бэлэг", 36000), ("cargo-pilot", "Карго", 18000)])
+def test_chat_to_confirmed_order(client, monkeypatch, pid, company, amount):
+    from unittest.mock import AsyncMock
+    import fintech_service as payments
+    from onboarding_service import parse_business_post
+    post = ("Зурагтай шоколад — 15,000₮\n5-аас дээш авбал 12,000₮\nХүргэлт: 1-2ш 6,000₮ • 3-аас дээш ҮНЭГҮЙ"
+            if pid == BRANCH else "Гэрэгэ Карго — Эрээнээс УБ 1 кг 4,500₮")
+    database.save_page(pid, company, knowledge_json=json.dumps(parse_business_post(post, company)))
+    token = database.create_session(role="client", page_id=pid, ip_address="127.0.0.1")
+    api = TestClient(main.app, headers={"Authorization": f"Bearer {token}"})
+    monkeypatch.setattr(main.agent.agent, "get_client_for_page", lambda page: (None, False))
+    monkeypatch.setattr(database, "sync_to_csv", lambda **kw: "")
+    monkeypatch.setattr(main, "notify_manager_telegram", AsyncMock())
+    monkeypatch.setattr(payments, "generate_qr_image", lambda *a, **kw: ("data:image/png;base64,AA==", ""))
+    database.update_page_qpay_settings(pid, "fixture", "fixture", "fixture", 0)
+    monkeypatch.setattr(payments, "get_qpay_token", AsyncMock(return_value="fixture"))
+    provider = AsyncMock(return_value={"invoice_id": "provider-id", "qr_text": "fixture"})
+    monkeypatch.setattr(payments, "create_qpay_invoice_live", provider)
+    question = "Шоколад 2ш хэд вэ?" if pid == BRANCH else "Эрээнээс УБ 4 кг хэд вэ?"
+    quote = api.post("/api/chat", json={"message": question, "sender_id": "web_example"})
+    assert f"{amount:,}₮" in quote.json()["reply"], quote.text
+    result = api.post("/api/chat", json={"message": "Нэр Тест 99000000 захиалъя", "sender_id": "web_example"})
+    assert result.json()["registered"], result.text
+    lead = result.json()["reg_info"]["id"]
+    other = database.save_registration("Test", "", page_id=database.DEFAULT_PAGE_ID)
+    url = "/api/fintech/create-invoice"
+    assert api.post(url, json={"amount": amount, "lead_id": other}).status_code == 404
+    payload = {"lead_id": lead, "amount": amount, "page_id": pid}
+    inv = api.post(url, json=payload)
+    assert inv.status_code == 200, inv.text
+    assert api.post(url, json=payload).status_code == 409
+    assert provider.await_count == 1
+    invoice = inv.json()["invoice_id"]
+    assert database.linked_lead_id(pid, invoice) == lead
+    assert database.linked_lead_id(database.DEFAULT_PAGE_ID, invoice) is None
+    callback = "/api/fintech/qpay/callback"
+    assert api.post(callback, json=[]).status_code == 400
+    assert api.post(callback, json={"invoice_id": [1]}).status_code == 400
+    check = AsyncMock(return_value={"verified": False})
+    monkeypatch.setattr(payments, "check_qpay_payment_live_detailed", check)
+    assert api.post(callback, json={"invoice_id": invoice}).status_code == 400
+    assert database.get_lead_by_id(lead)["status"] != "verified"
+    check.return_value = {"verified": True, "provider_payment_id": "test-reference"}
+    for _ in range(2):
+        assert api.post(callback, json={"invoice_id": invoice}).text == "SUCCESS"
+    assert check.await_count == 2
+    assert check.await_args.kwargs["expected_amount"] == amount
+    assert database.get_lead_by_id(lead)["status"] == "verified"
+    assert len(database.get_all_registrations(pid)) == 1
+    assert database.get_lead_by_id(other)["status"] != "verified"
+    report = "/api/fintech/funnel?page_id="
+    assert api.get(report + database.DEFAULT_PAGE_ID).status_code == 403
+    data = api.get(report + pid).json()
+    assert data["paid"] == data["invoiced"] == data["leads"] == data["chats"] == 1
+    assert data["revenue"] == amount and data["pending"] == 0

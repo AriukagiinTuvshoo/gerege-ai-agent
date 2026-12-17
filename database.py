@@ -2045,6 +2045,11 @@ def mark_invoice_paid(
             if cursor.rowcount != 1:
                 conn.rollback()
                 return None
+            cursor.execute("""UPDATE registrations SET status='verified'
+                WHERE EXISTS (SELECT 1 FROM order_invoices o JOIN invoices i
+                ON i.page_id=o.page_id AND i.invoice_id=o.invoice_id
+                WHERE o.invoice_id=? AND o.lead_id=registrations.id
+                AND o.page_id=registrations.page_id AND i.callback_verified=1)""", (invoice_id,))
         conn.commit()
         # Phase 55 (F-55-1): released in a `finally`. An exception between
         # `get_connection()` and `conn.close()` used to leak this connection holding its
@@ -3458,3 +3463,53 @@ def get_roi_analytics(page_id: Optional[str] = None, seconds_per_reply: float = 
 if __name__ == "__main__":
     init_db()
     print("Database & Multi-Tenant RBAC Auth initialized successfully!")
+
+def linked_lead_id(page_id, invoice_id):
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT lead_id FROM order_invoices WHERE page_id=? AND invoice_id=?", (page_id, invoice_id))
+        row = cur.fetchone()
+        return row[0] if row else None
+    finally:
+        conn.close()
+
+
+def reserve_order_invoice(page_id, lead_id, invoice_id):
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""INSERT INTO order_invoices (lead_id, page_id, invoice_id)
+            SELECT id, page_id, ? FROM registrations WHERE page_id=? AND id=?
+            AND status IN ('new','шинэ','contacted') AND COALESCE(channel,'') <> 'preview'
+            ON CONFLICT (lead_id) DO NOTHING""", (invoice_id, page_id, lead_id))
+        claimed = cur.rowcount == 1
+        conn.commit()
+        return claimed
+    finally:
+        conn.close()
+
+
+def order_funnel(page_id, days):
+    from datetime import datetime, timedelta, timezone
+    start = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""SELECT COUNT(DISTINCT sender_id) FROM messages
+            WHERE page_id=? AND sender_type='user' AND created_at>=?
+            AND COALESCE(channel,'') <> 'preview'""", (page_id, start))
+        chats = cur.fetchone()[0]
+        cur.execute("""SELECT COUNT(*), COUNT(i.invoice_id),
+            SUM(CASE WHEN i.status='PAID' AND i.callback_verified=1 THEN 1 ELSE 0 END),
+            SUM(CASE WHEN i.status='PAID' AND i.callback_verified=1 THEN i.amount ELSE 0 END),
+            SUM(CASE WHEN i.status='REFUNDED' THEN 1 ELSE 0 END),
+            SUM(CASE WHEN i.status='PENDING' THEN 1 ELSE 0 END)
+            FROM registrations r LEFT JOIN order_invoices o ON o.lead_id=r.id AND o.page_id=r.page_id
+            LEFT JOIN invoices i ON i.invoice_id=o.invoice_id AND i.page_id=o.page_id
+            WHERE r.page_id=? AND r.created_at>=? AND COALESCE(r.channel,'') <> 'preview'
+            AND SUBSTR(COALESCE(r.service,''),1,5) <> 'QPay:'""", (page_id, start))
+        keys = ('leads','invoiced','paid','revenue','refunded','pending')
+        return dict(zip(keys, (int(v or 0) for v in cur.fetchone())), chats=chats)
+    finally:
+        conn.close()

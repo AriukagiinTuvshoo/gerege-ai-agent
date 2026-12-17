@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Гэрэгэ AI · Чатаас захиалга хүртэл</title>
+<meta name="description" content="Дэлгүүр, карго, салоны жишээгээр хэрэглэгчийн асуултаас захиалга хүртэлх алхмыг бүртгэлгүй туршаарай.">
+<style>
+:root{--ink:#133b35;--sea:#066753;--fog:#e1f0e8;--line:#cedbd3;--cream:#faf9f3;--lime:#d4f59e}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--cream);font:16px/1.55 'Segoe UI',Arial,sans-serif}
+a{color:inherit;text-underline-offset:4px}header,section,footer{width:min(1150px,91%);margin:auto}header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:20px 0;border-bottom:1px solid var(--line)}nav a,.brand{text-decoration:none;font-weight:650}nav a:hover{text-decoration:underline}
+.brand{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-1px}
+.mark{background:var(--sea);border-radius:13px 13px 13px 2px;padding:8px;width:42px;height:42px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:11px;background:white;min-height:46px;padding:9px 14px;min-width:0}
+button,.cta{cursor:pointer;font-weight:650}button:hover{border-color:var(--sea)}:focus-visible{outline:3px solid #ca7613;outline-offset:3px}
+.cta{display:inline-block;padding:14px 22px;text-decoration:none;border-radius:12px;background:var(--sea);color:white;border:0}
+.cta:hover{background:#16493e}nav .cta{padding:10px 17px}
+.hero,.split{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:70px 0}
+h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,'Times New Roman',serif;letter-spacing:-.045em;line-height:1.02;font-weight:500;text-wrap:balance}h1{font-size:clamp(50px,5.9vw,82px);margin:22px 0}h1 em{color:var(--sea)}h2{font-size:clamp(36px,4vw,53px);margin:12px 0 20px}
+.kicker{font-size:12px;letter-spacing:1.8px;text-transform:uppercase;font-weight:750;color:var(--sea)}
+p,small{color:#48635b}small{display:block;font-size:14px}.intro p{max-width:455px;font-size:19px}.actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin:28px 0 13px}
+.demo{background-color:#11483e;background-image:radial-gradient(#ffffff21 1px,transparent 1px);background-size:16px 16px;border-radius:32px;padding:clamp(18px,3.3vw,44px);color:white}
+.demo small{color:#d2ebe0}.tabs{display:flex;gap:4px;padding:4px;border-radius:15px;background:#0d362f;margin:15px 0 23px}.tabs button{flex:1;background:transparent;border:none;font-size:15px;padding:8px;color:white}.tabs [aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.bubble{width:fit-content;max-width:92%;padding:13px 17px;border-radius:19px 19px 19px 3px;background:white;color:var(--ink);margin:12px 0}
+.ask{background:var(--lime);margin-left:auto;border-radius:19px 19px 3px 19px}
+.receipt{margin:18px 0;background:#fffaf0;color:var(--ink);padding:18px 20px 25px;border-radius:15px 15px 0 0;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);mask:radial-gradient(circle at bottom,transparent 4px,#000 4.5px) 0 0/16px 100%}
+.receipt .row{font-variant-numeric:tabular-nums;gap:5px;font-size:15px}.receipt .total{font-size:20px;border-top:1px dashed #93ada2;margin-top:11px;padding-top:11px;font-weight:700}.receipt .row b{margin-left:auto}
+.control{display:flex;align-items:center;gap:9px}.control button{background:transparent;color:white;width:45px;padding:0;font-size:22px}.control button:disabled{opacity:.45;cursor:default}.control output{min-width:26px;text-align:center;font-weight:700}.demo .row{gap:8px}
+#advance{width:100%;margin:15px 0 9px;background:white;color:var(--ink)}
+section+section{border-top:1px solid var(--line);padding:54px 0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px}
+article,.calc{padding:26px;background:white;border:1px solid var(--line);border-radius:20px}article h3{margin:6px 0 10px;font-size:21px}article strong{display:block;font-size:31px;letter-spacing:-1px;margin:10px 0}
+.feature{background:var(--fog);border-color:#8bb9a4}.calc{display:grid;gap:16px}input,select{width:100%;margin-top:5px}#result{background:var(--fog);padding:15px;border-radius:10px;font-weight:650}
+details{padding:17px 0;border-bottom:1px solid var(--line)}summary{font-weight:650;cursor:pointer}details p{margin-top:12px;max-width:70ch}footer{padding:20px 0 35px;font-size:14px}
+@media(max-width:840px){.hero,.split,.grid{grid-template-columns:1fr;gap:25px}.hero,.split,section+section{padding:34px 0}.intro p{font-size:17px}nav .wide{display:none}h1{font-size:clamp(40px,9vw,62px)}nav{gap:12px}.grid{gap:10px}article{padding:20px}.demo{border-radius:23px}}
+@media(max-width:480px){header{gap:8px}.brand{font-size:18px;gap:6px}.mark{width:32px;height:32px;padding:6px}nav a{font-size:14px}nav .cta{padding:10px}.demo{font-size:15px;padding:15px}.tabs button{padding:6px 3px;font-size:14px}.receipt{padding:14px 13px 21px}.receipt .total{font-size:18px}.actions{gap:12px}.calc{padding:16px}.intro small{font-size:13px}}
+</style></head><body>
+<header><a class="brand" href="#top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 27V6H26M13 27V13H23M21 22H28M24.5 18.5V25.5" stroke="#d4f59e" fill="none" stroke-width="3.8" stroke-linecap="round"/></svg>Гэрэгэ AI</a><nav><a class="wide" href="#demo">Демо</a><a href="#plans">Үнэ</a><a class="cta" href="/dashboard">Нэвтрэх</a></nav></header>
+<main id="top"><section class="hero"><div class="intro"><div class="kicker">Монгол хэлтэй борлуулалтын туслах</div>
+<h1>Чатаас<br><em>захиалга</em><br>хүртэл.</h1>
+<p>Үнэ, хүргэлт, урамшууллаа нэг дор оруул. Гэрэгэ мэдээллийг тань ялгаж, хэрэглэгчид хариулж, захиалгыг багт тань бүртгэж өгнө.</p>
+<div class="actions"><a class="cta" href="#demo">Жишээг турших ↓</a><a href="/signup">Бүртгүүлэх ↗</a></div>
+<small>Демо үзэхэд бүртгэл, карт, Facebook Page хэрэггүй.</small></div>
+<div class="demo" id="demo"><div class="row"><b>Ярианы жишээ</b><small>Туршилтын горим</small></div>
+<div class="tabs" role="group" aria-label="Бизнесийн төрөл"><button aria-pressed="true">Дэлгүүр</button><button aria-pressed="false">Карго</button><button aria-pressed="false">Салон</button></div>
+<div aria-live="polite"><div class="bubble ask" id="ask"></div><div class="bubble" id="say"></div>
+<div class="receipt"><div class="kicker" id="ticket"></div><div class="row"><span id="item"></span><b id="subtotal"></b></div>
+<div class="row"><span id="extra"></span><b id="fee"></b></div><div class="row total">Нийт дүн <b id="total"></b></div></div></div>
+<div class="row"><label id="unit" for="quantity"></label><div class="control"><button id="less" aria-label="Бууруулах">−</button><output id="quantity"></output><button id="more" aria-label="Нэмэх">+</button></div></div>
+<button id="advance"></button><small>Жишээ тооцоо. Мессеж, захиалга, төлбөр илгээхгүй.</small></div></section>
+<section><div class="kicker">Өөрийн мэдээллээр эхлэх</div><h2>Таны постоос юу таних вэ?</h2>
+<div class="grid"><article><div class="kicker">01 / Мэдээлэл</div><h3>Постоо бүхлээр нь хуул</h3><p>Үнэ, хаяг, утас, ажлын цагийг тус бүрд нь дахин шивэхгүйгээр урьдчилан задлуулна.</p></article>
+<article><div class="kicker">02 / Хяналт</div><h3>Нөхцөлөө нягтал</h3><p>Өмнөх үнэтэй давхардсан бараа, хоёрдмол босго, хүргэлтийн зөрүүг шалгаад хадгална.</p></article>
+<article><div class="kicker">03 / Яриа</div><h3>Эхлээд өөрөө турш</h3><p>Туршилтын утсаар асуултаа шалгана. Facebook холбосны дараа AI хариултыг та өөрөө асаана.</p></article></div></section>
+<section id="plans"><div class="kicker">Туршилтын санал</div><h2>Танай бизнест аль нь тохирох вэ?</h2>
+<p>Доорх нь төлөвлөж буй сарын үнэ, хэрэглээний хэмжээ. Одоогоор багц худалдахгүй, автоматаар мөнгө суутгахгүй.</p>
+<div class="grid"><article><h3>Туршилт</h3><strong>0₮</strong><p>Бүртгэлгүй жишээ үзэж, хариулт болон үйлчилгээний тооцоог харьцуулна.</p><div class="actions"><a href="#demo">Демо үзэх ↑</a></div></article>
+<article class="feature"><h3>Plus</h3><strong>59,000₮</strong><p>Нэг Page дээр сард 1,500 хүртэл AI хариулт өгөх жижиг дэлгүүрт.</p><div class="actions"><a href="#fit" data-plan="59000">Зардлаа тооцох ↓</a></div></article>
+<article><h3>Pro</h3><strong>149,000₮</strong><p>Нэг Page дээр сард 6,000 хүртэл AI хариулт өгөх борлуулалтын багт.</p><div class="actions"><a href="#fit" data-plan="149000">Зардлаа тооцох ↓</a></div></article></div></section><section class="split" id="fit"><div><div class="kicker">Зардлаа нөхөх босго</div><h2>Хэдэн захиалга нэмэх хэрэгтэй вэ?</h2><p>Нэг борлуулалтаас бараа, хүргэлт, шимтгэл зэрэг хувьсах зардлыг хасаад үлдэх дүнгээ оруулна уу. Энэ тооцоо нэмэлт борлуулалтыг батлахгүй.</p></div>
+<div class="calc"><label>Сарын багц<select id="plan"><option value="59000">Plus · 59,000₮</option><option value="149000">Pro · 149,000₮</option></select></label>
+<label>Нэг захиалгаас үлдэх дүн (₮)<input id="margin" type="number" inputmode="numeric" min="1" max="1000000000" value="15000"></label>
+<output id="result" aria-live="polite"></output><a class="cta" href="/signup">Google-ээр бүртгүүлэх ↗</a></div></section>
+<section><h2>Эхлэхээс өмнө</h2>
+<details open><summary>Facebook Page шууд холбогдох уу?</summary><p>Одоогоор Meta аппын туршилтын эрхтэй хэрэглэгч өөрийн удирддаг, бусад салбарт бүртгэлгүй нэг Page холбоно. Нийтийн холболт хараахан нээгдээгүй. Бүртгэлгүй демог хүн бүр үзэж болно.</p></details>
+<details><summary>Демо жинхэнэ AI хариулт уу?</summary><p>Энд жишээ үнэ, тогтсон дүрмээр дүнг бодно. Өөрийн каталогтой AI хариултыг ажлын самбарын «Туршилтын утас» дээр тусад нь шалгана.</p></details>
+<details><summary>QPay төлбөр ямар үед ажиллах вэ?</summary><p>Байгууллагын QPay холболт тусдаа тохируулагдана. Демо нь бодит нэхэмжлэл үүсгэхгүй. Багцын төлбөр болон хэрэглэгчийн захиалгын төлбөр тусдаа.</p></details></section></main>
+<footer><b>Гэрэгэ AI</b><nav><a href="/privacy">Нууцлал</a><a href="/terms">Нөхцөл</a><a href="/dashboard">Самбар ↗</a></nav></footer>
+<script>
+const el=id=>document.getElementById(id);
+const money=n=>n.toLocaleString('en-US')+'₮';
+const tabs=[...document.querySelectorAll('.tabs button')];
+const examples=[
+ n=>['Бэлгийн дэлгүүр','Зурагтай шоколад','Тоо ширхэг',n+' ширхэг шоколад хүргэлттэй хэд вэ?',
+ '🍫 5 болон түүнээс олон бол ширхэг нь 12,000₮. 3 ширхгээс хүргэлт үнэгүй.',n>=5?12000:15000,'Хүргэлт',n>=3?0:6000,'Захиалгын ноорог','Загвар, хүргүүлэх дүүрэг болон өдрөө сонгоорой.'],
+ n=>['Эрээн → Улаанбаатар','Энгийн ачаа','Жин (кг)',n+' кг ачаа хотод хүргүүлбэл хэд вэ?',
+ 'Энгийн ачаа кг тутам 4,500₮. Хот дотор хүргүүлэхэд 8,000₮ нэмэгдэнэ.',4500,'Хот дотор хүргэх',8000,'Үнийн санал','Ачааны төрөл, хэмжээгээ хэлээрэй. Овор ихтэй бол тариф өөрчлөгдөж болно.'],
+ n=>['Гоо сайхны салон','Гелин будалт','Хүний тоо',n+' хүн гелин будалт хийлгэмээр байна. Нийт хэд вэ?',
+ 'Нэг хүн 45,000₮. Цагаа баталгаажуулахад хүн бүр 10,000₮ урьдчилж төлнө.',45000,'Урьдчилгаа (дүнд багтсан)',n*10000,'Цаг авах хүсэлт','Тохирох өдөр, цагаа хэлээрэй. Сул цагийг салбар баталгаажуулна.']
+];
+let index=0,n=2,advanced=false;
+function render(){
+ const [label,item,unit,ask,say,rate,extra,fee,status,next]=examples[index](n);
+ const total=n*rate+(index===2?0:fee);
+ const fields={ticket:advanced?status:label,item:item+' × '+n,unit,ask,say:advanced?next:say,extra,subtotal:money(n*rate),fee:fee?money(fee):'Үнэгүй',total:money(total),quantity:n,advance:advanced?'← Тооцоонд буцах':'Дараагийн алхам →'};
+ for(const [id,v] of Object.entries(fields))el(id).textContent=v;
+ el('less').disabled=n===1;el('more').disabled=n===[99,100,8][index];
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+}
+tabs.forEach((b,i)=>b.onclick=()=>{index=i;n=[2,5,1][i];advanced=false;render()});
+el('less').onclick=()=>{n--;advanced=false;render()};
+el('more').onclick=()=>{n++;advanced=false;render()};
+el('advance').onclick=()=>{advanced=!advanced;render()};
+function calculate(){
+ const m=el('margin').valueAsNumber;
+ el('result').textContent=Number.isInteger(m)&&m>0&&m<=1e9?'Сард '+Math.ceil(Number(el('plan').value)/m)+' нэмэлт захиалгаар багцын зардлаа нөхнө.':'1–1,000,000,000₮ хооронд бүхэл тоо оруулна уу.';
+}
+el('margin').oninput=el('plan').onchange=calculate;
+document.querySelectorAll('[data-plan]').forEach(a=>a.onclick=()=>{el('plan').value=a.dataset.plan;calculate()});
+if(location.protocol==='file:')document.querySelectorAll('a[href^="/"]').forEach(a=>a.href='https://ai-agent-person-liart.vercel.app'+a.getAttribute('href'));
+render();calculate();
+</script></body></html>

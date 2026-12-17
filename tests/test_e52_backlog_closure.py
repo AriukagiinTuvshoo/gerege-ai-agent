@@ -74,7 +74,7 @@ PUBLISHED = security.PUBLIC_VERIFY_TOKEN_PLACEHOLDER
 OWNER_SECRET = security.PUBLIC_OWNER_COMMAND_SECRET
 
 TOKEN_REVISION = "0009_verify_token_default"
-HEAD = "0011_self_service"
+HEAD = "0013_order_links"
 PREVIOUS_HEAD = "0008_tenant_not_null"
 
 OWNER = "111111"
@@ -284,7 +284,13 @@ class TestB1Migration0009:
         source = _read("migrations/versions/0009_verify_token_default_cleared.py")
         appointment = _read("migrations/versions/0010_appointment_partial_slot.py")
         signup = _read("migrations/versions/0011_self_service.py")
-        assert f'revision = "{HEAD}"' in signup
+        links = _read("migrations/versions/0013_order_links.py")
+        meter = _read("migrations/versions/0012_reply_meter.py")
+        assert f'revision = "{HEAD}"' in links
+        assert 'down_revision = "0012_reply_meter"' in links
+        assert 'revision = "0012_reply_meter"' in meter
+        assert 'down_revision = "0011_self_service"' in meter
+        assert 'revision = "0011_self_service"' in signup
         assert 'down_revision = "0010_appointment_partial_slot"' in signup
         assert 'revision = "0010_appointment_partial_slot"' in appointment
         assert f'down_revision = "{TOKEN_REVISION}"' in appointment
@@ -370,7 +376,13 @@ class TestB1Migration0009:
             assert schema.execute("PRAGMA foreign_key_list(signup_workspaces)").fetchone()[2:7] == (
                 "pages", "page_id", "page_id", "NO ACTION", "CASCADE"
             )
-        assert children_before > 0 and children == children_before + 1, (
+            assert schema.execute("PRAGMA foreign_key_list(reply_meter)").fetchone()[2:7] == (
+                "pages", "page_id", "page_id", "NO ACTION", "CASCADE"
+            )
+            assert schema.execute("PRAGMA foreign_key_list(order_invoices)").fetchone()[2:7] == (
+                "registrations", "lead_id", "id", "NO ACTION", "CASCADE"
+            )
+        assert children_before > 0 and children == children_before + 2, (
             f"{children} tables reference pages after 0009, {children_before} before"
         )
         assert not violations and integrity == "ok" and audit_guard

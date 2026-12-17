@@ -14,6 +14,7 @@ from onboarding_service import describe_business, catalog_reply
 import sheets_service
 import fintech_service
 import cargo_service
+from catalog_estimate import estimate_quote
 import core.ai_router as ai_router
 from core import ai_readiness
 
@@ -429,6 +430,11 @@ class AIAgent:
         if any(word in text_lower for word in ("төлбөр төлье", "төлбөрөө төлье", "qpay линк",
                                                 "qpay-ээр төлье", "нэхэмжлэх авъя", "хандив өгье")):
             return handoff(True)
+        if text and page_data and not image_bytes and not audio_bytes:
+            quote = estimate_quote(database.public_knowledge(page_data.get("knowledge_json")), text)
+            if quote:
+                database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=quote, page_id=page_id)
+                return {"reply": quote, "registered": False, "model": "catalog_estimate", "invoice_order": None}
         client, is_custom_key = self.get_client_for_page(page_data)
         shared = page_data and not is_custom_key
         if shared and (page_data.get("tokens_used") or 0) >= (page_data.get("monthly_token_limit") or 0):

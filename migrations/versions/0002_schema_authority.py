@@ -801,7 +801,11 @@ def _sync_indexes() -> None:
         return all(getattr(e, "name", None) and e.__class__.__name__ == "Column" for e in exprs)
 
     wanted: dict[str, tuple[str, list[str], bool]] = {}
+    existing_tables = set(sa.inspect(_bind()).get_table_names())
     for table in Base.metadata.sorted_tables:
+        # Later revisions create their own tables and indexes.
+        if table.name not in existing_tables:
+            continue
         for index in table.indexes:
             if not _is_plain_column_index(index):
                 continue
