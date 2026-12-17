@@ -73,7 +73,8 @@ from core import models as core_models  # noqa: E402
 PUBLISHED = security.PUBLIC_VERIFY_TOKEN_PLACEHOLDER
 OWNER_SECRET = security.PUBLIC_OWNER_COMMAND_SECRET
 
-HEAD = "0009_verify_token_default"
+TOKEN_REVISION = "0009_verify_token_default"
+HEAD = "0010_appointment_partial_slot"
 PREVIOUS_HEAD = "0008_tenant_not_null"
 
 OWNER = "111111"
@@ -164,6 +165,7 @@ def _alembic(root, args, target=None, extra_env=None, timeout=300):
     env = {
         "PATH": os.environ["PATH"],
         "PYTHONPATH": root,
+        **{k: os.environ[k] for k in ("SYSTEMROOT", "TEMP", "TMP", "PYTHONUTF8") if k in os.environ},
         "HOME": os.environ.get("HOME", "/tmp"),
     }
     if target is not None:
@@ -275,12 +277,15 @@ class TestB1AFreshDatabaseDoesNotInheritThePublishedToken:
 
 
 class TestB1Migration0009:
-    def test_it_is_the_head_and_follows_0008(self):
+    def test_it_follows_0008_and_precedes_the_appointment_revision(self):
         from core.schema_manager import head_revision
 
         assert head_revision() == HEAD
         source = _read("migrations/versions/0009_verify_token_default_cleared.py")
-        assert f'revision = "{HEAD}"' in source
+        appointment = _read("migrations/versions/0010_appointment_partial_slot.py")
+        assert f'revision = "{HEAD}"' in appointment
+        assert f'down_revision = "{TOKEN_REVISION}"' in appointment
+        assert f'revision = "{TOKEN_REVISION}"' in source
         assert f'down_revision = "{PREVIOUS_HEAD}"' in source
 
     def test_0001_is_left_alone_because_it_is_applied_history(self):

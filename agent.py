@@ -10,15 +10,19 @@ from PIL import Image
 
 import database
 import knowledge_base
+from onboarding_service import describe_business, catalog_reply
 import sheets_service
 import fintech_service
 import cargo_service
 import core.ai_router as ai_router
 from core import ai_readiness
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 
 logging.basicConfig(level=logging.INFO)
+# Provider URLs can carry Telegram credentials and signed webhook paths.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
@@ -56,7 +60,6 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
             page_name = page_data.get("name", "Байгууллага")
             comp = kb.get("company", {})
             bank = kb.get("bank") or kb.get("bank_accounts") or {}
-            links = kb.get("links", {})
             dramas = kb.get("dramas") or kb.get("services") or []
             faqs = kb.get("faqs", [])
             policies = kb.get("policies", "")
@@ -65,7 +68,7 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
             for idx, s in enumerate(dramas, 1):
                 s_name = s.get('name') or s.get('title') or ''
                 s_price = s.get('episodes') or s.get('price') or ''
-                s_desc = s.get('status') or s.get('description') or ''
+                s_desc = s.get('description') or s.get('status') or ''
                 services_str += f"{idx}. {s_name} | {s_price} | {s_desc}\n"
 
             faqs_str = ""
@@ -86,16 +89,13 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
 Байгууллагын танилцуулга: {comp.get('description', page_name)}
 
 {memory_block}
+{describe_business({**kb, "category": kb.get("category") or page_data.get("category")})}
 
 БАНКНЫ ШИЛЖҮҮЛГИЙН ДАНС:
 {bank_str}
 
 ҮЙЛЧИЛГЭЭ / БҮТЭЭГДЭХҮҮН / КИНО:
 {services_str if services_str else "- Жагсаалт оруулаагүй."}
-
-ХОЛБООСУУД:
-- Telegram групп: {links.get('telegram_group', '')}
-- Facebook групп: {links.get('facebook_group', '')}
 
 ТҮГЭЭМЭЛ АСУУЛТ, ХАРИУЛТУУД (FAQ):
 {faqs_str if faqs_str else "- Одоогоор FAQ оруулаагүй."}
@@ -124,17 +124,23 @@ def build_system_instruction_for_page(page_data: Optional[Dict[str, Any]] = None
 ТАНЫ ҮҮРЭГ БА ДҮРЭМ:
 1. Хэрэв хэрэглэгч нэр, утсаа өгвөл заавал 'register_customer' багажийг дуудаж баазад хадгална.
 2. ТӨЛБӨР БА QPAY АВТОМАТЖУУЛАЛТ:
-   - Хэрэв хэрэглэгч "үйлчилгээ авъя", "төлбөрөө төлье", "данс өгөөч", "qpay линк" гэх мэтээр төлбөр төлөх хүсэлт гаргавал манай QPay автомат системээр Хаан, Голомт, М банкны апп шууд нээгдэж 1 секундэд автоматаар баталгааждаг болохыг тайлбарлаж 'create_payment_invoice' багажийг дуудна.
+   - Төлбөр нэхэмжлэх хүсэлт гаргавал 'create_payment_invoice' багажийг дуудаж ажилтнаар батлуул. Шууд төлөх холбоос өгч болохгүй.
 3. Хэрэв хэрэглэгч гүйлгээний баримтын зураг явуулсан эсвэл "гүйлгээ хийлээ" гэж бичвэл, баримтыг менежер/систем шалгаж баталгаажуулахыг эелдэгээр мэдэгдэнэ. Хэзээ ч текстэн мэдэгдэлд тулгуурлан VIP/группын урилгын линкийг шууд өгөхгүй (зөвхөн QPay webhook баталгаажсаны дараа систем өөрөө илгээнэ).
 4. БОДИТ ЦАГИЙН GOOGLE SHEETS & БАРАА/КАРГО ШАЛГАЛТ:
    - Хэрэв хэрэглэгч барааны дугаар, карго код (жишээ нь: 1254, CRG...), утасны дугаараа бичиж бараа ирсэн эсэхийг асуувал, танд хавсаргасан [БОДИТ ЦАГИЙН ХОЛБОГДСОН GOOGLE SHEETS МЭДЭЭЛЭЛ]-ийг хатуу баримталж хариулна.
    - Хэрэв хүснэгтэд бараа нь ирсэн, олгоход бэлэн гэж байвал хаанаас авах салбар, төлөх төлбөрийг нь тодорхой хэлнэ.
    - Хэрэв тухайн код олдсонгүй гэсэн мэдээлэл ирвэл дугаараа зөв эсэхийг шалгах, эсвэл одоогоор салбар дээр хараахан бууж амжаагүй байгааг эелдэг тайлбарлаж өгнө үү.
 """
-        except Exception as e:
-            logger.error(f"Error parsing page knowledge_json: {e}")
+        except (TypeError, ValueError, AttributeError, KeyError):
+            logger.warning("Invalid page knowledge; using minimal instructions")
 
-    # Fallback to default
+    # A branch with empty or invalid knowledge must never inherit the main catalog.
+    if page_data is not None and page_data.get("page_id") != database.DEFAULT_PAGE_ID:
+        return (
+            f"Та {page_data.get('name') or 'тус байгууллага'}-ын туслах. "
+            "Баталгаатай мэдээлэл байхгүй бол менежерт хандана уу гэж зөвлө. "
+            "Банкны данс, үнэ, холбоос зохиож болохгүй."
+        )
     kb_text = knowledge_base.get_knowledge_prompt_text()
     return f"""
 Та бол "Gerege AI"-ийн албан ёсны ухаалаг AI туслах юм.
@@ -186,7 +192,7 @@ class AIAgent:
         self._init_default_gemini()
 
     def _init_default_gemini(self):
-        load_dotenv(override=True)
+        load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
         self.default_api_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.model_name = os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
 
@@ -249,7 +255,8 @@ class AIAgent:
                 logger.info(f"Харилцагчийн хувийн Gemini Client үүслээ: Page {page_data.get('page_id')}")
                 return c, True
             except Exception as e:
-                logger.error(f"Харилцагчийн хувийн Gemini Key алдаатай: {e}. Fallback ашиглана.")
+                logger.error(f"Харилцагчийн хувийн Gemini Key алдаатай: {type(e).__name__}.")
+                return None, True
         
         return self.default_client, False
 
@@ -333,8 +340,14 @@ class AIAgent:
     ) -> Dict[str, Any]:
         # Хуудасны мэдээллийг баазаас авах (Multi-Tenant Lookup)
         page_data = database.get_page(page_id)
+        if page_data and (page_data.get("is_active") in (0, False)
+                          or str(page_data.get("page_id", page_id)) != str(page_id)):
+            return {"reply": "Салбар идэвхгүй байна.", "registered": False, "model": "unavailable"}
+        if not page_data and page_id != database.DEFAULT_PAGE_ID:
+            return {"reply": "Салбар олдсонгүй.", "registered": False, "model": "unavailable"}
         page_name = page_data.get("name", "Манай суваг") if page_data else "Гэрэгэ Систем"
 
+        preview = channel == "preview"
         # Баазад тэмдэглэх
         log_content = text if text else ("[Дуут зурвас илгээв]" if audio_bytes else "[Зураг хавсаргав]")
         database.log_message(sender_id=sender_id, channel=channel, sender_type="user", content=log_content, page_id=page_id)
@@ -349,6 +362,8 @@ class AIAgent:
             database.set_human_takeover(sender_id, True, page_id=page_id)
             reply = f"Менежер рүү холбож байна. {page_name}-ийн харилцагчийн ажилтан тантай одоо шууд холбогдож хариу өгөх болно. Түр хүлээнэ үү! 👤"
             database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply, page_id=page_id)
+            if preview:
+                return {"reply": "Туршилт · Ажилтанд шилжүүлэх хүсэлт танигдлаа.", "registered": False, "human_takeover": True}
             try:
                 import n8n_bridge
                 n8n_bridge.emit_branch_event_sync(
@@ -402,81 +417,50 @@ class AIAgent:
                 "model": "privacy_guard",
             }
 
-        # 2. Тухайн хуудасны Gemini Client болон Лимит шалгах
-        client, is_custom_key = self.get_client_for_page(page_data)
-        
-        # Хэрэв админы квот ашиглаж байгаа бөгөөд сарын лимит хэтэрсэн бол
-        if page_data and not is_custom_key:
-            tokens_used = page_data.get("tokens_used", 0) or 0
-            limit = page_data.get("monthly_token_limit", 100000) or 100000
-            if tokens_used >= limit:
-                reply_limit = (
-                    f"⚠️ {page_name}-ийн сарын AI ашиглалтын квот ({limit:,} токен) дууссан байна.\n"
-                    "Үйлчилгээг үргэлжлүүлэхийн тулд манай менежертэй холбогдож лимитээ сунгуулна уу."
-                )
-                database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply_limit, page_id=page_id)
-                return {"reply": reply_limit, "registered": False, "limit_exceeded": True, "model": "limit_exceeded"}
+        def handoff(payment=False):
+            reply = ("Захиалгын дүнг ажилтан шалгасны дараа төлбөрийн холбоос илгээнэ. Одоогоор нэхэмжлэх үүсээгүй байна."
+                     if payment else "Таны зурвасыг хүлээж авлаа. Үргэлжлүүлэн хариулахаар ажилтанд шилжүүллээ.")
+            database.set_human_takeover(sender_id, True, page_id=page_id)
+            database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply, page_id=page_id)
+            return {"reply": reply, "registered": False, "limit_exceeded": not payment,
+                    "human_takeover": True, "invoice_order": None, "payment_review_required": payment,
+                    "model": "payment_review" if payment else "limit_exceeded"}
 
-        # Хуудас тус бүрийн линкүүдийг бэлтгэх (Tenant-isolation: өөр салбарт өөр хүний линк өгөхгүй)
-        tg_link = ""
-        fb_link = ""
-        if page_data and page_data.get("knowledge_json"):
-            try:
-                k_obj = json.loads(page_data["knowledge_json"]) if isinstance(page_data["knowledge_json"], str) else page_data["knowledge_json"]
-                links_obj = k_obj.get("links", {})
-                if links_obj.get("telegram_group"): tg_link = links_obj["telegram_group"]
-                if links_obj.get("facebook_group"): fb_link = links_obj["facebook_group"]
-            except Exception:
-                pass
-        elif page_id == database.DEFAULT_PAGE_ID:
-            kb = knowledge_base.load_knowledge()
-            links = kb.get("links", {})
-            tg_link = links.get("telegram_group", "")
-            fb_link = links.get("facebook_group", "")
+        if any(word in text_lower for word in ("төлбөр төлье", "төлбөрөө төлье", "qpay линк",
+                                                "qpay-ээр төлье", "нэхэмжлэх авъя", "хандив өгье")):
+            return handoff(True)
+        client, is_custom_key = self.get_client_for_page(page_data)
+        shared = page_data and not is_custom_key
+        if shared and (page_data.get("tokens_used") or 0) >= (page_data.get("monthly_token_limit") or 0):
+            return handoff()
 
         # 3. ЗУРАГ / БАНКНЫ ХУУЛГА ИРСЭН ЭСЭХИЙГ ШАЛГАХ (VISION + PROVIDER VERIFICATION GUARD — Phase 1)
         if image_bytes:
+            if shared and not database.reserve_page_tokens(page_id, 250):
+                return handoff()
             receipt_check = self.analyze_receipt_image(image_bytes, client=client)
-            database.increment_page_tokens(page_id, 250)
+            if not shared:
+                database.increment_page_tokens(page_id, 250)
 
+            if preview:
+                reply = "Туршилт · Баримтыг ажилтан шалгах шаардлагатай." if receipt_check.get("is_receipt") else "Туршилт · Баримт танигдсангүй."
+                return {"reply": reply, "registered": False, "verified_receipt": False, "model": "preview"}
             if receipt_check.get("is_receipt"):
-                # AI receipt шалгалтыг дангаар нь төлбөр баталгаажуулахад ашиглахгүй:
-                # Бодит төлөгдсөн QPay нэхэмжлэх байгаа эсэхийг баазаас давхар тулгана
-                paid_invoices = [
-                    inv for inv in database.list_invoices(page_id=page_id, status="PAID", limit=20)
-                    if inv.get("sender_id") == sender_id
-                ]
-                has_provider_verified_payment = len(paid_invoices) > 0
-                parsed_amt = receipt_check.get("amount", 0)
-
-                if has_provider_verified_payment:
-                    reply_text = (
-                        "Гүйлгээний баримт болон QPay төлбөр амжилттай баталгаажлаа! 🎉\n\n"
-                        f"{page_name}-д хандсанд маш их баярлалаа."
-                    )
-                    if tg_link or fb_link:
-                        reply_text += "\n\nАлбан ёсны нэвтрэх урилгын холбоосууд:\n"
-                        if tg_link:
-                            reply_text += f"👉 **Telegram групп линк:** {tg_link}\n"
-                        if fb_link:
-                            reply_text += f"👉 **Facebook групп линк:** {fb_link}\n"
-                    reg_status = "verified"
-                    is_verified_final = True
-                else:
-                    amt_note = f" ({parsed_amt:,}₮)" if parsed_amt else ""
-                    reply_text = (
-                        f"Таны илгээсэн гүйлгээний баримтын зургийг хүлээн авч бүртгэлээ{amt_note}. 🧾\n\n"
-                        "Аюулгүй байдлын үүднээс банкны дансны хуулгатай менежер тулган шалгаж баталгаажуулмагц танд эрх болон холбоос очих болно. "
-                        "(Хэрэв 1 секундэд шууд автоматаар баталгаажуулах бол 'QPay төлбөр төлье' гэж бичээд QPay-ээр төлнө үү) 🤝"
-                    )
-                    reg_status = "pending_verification"
-                    is_verified_final = False
+                # A photo has no authenticated invoice reference. Never reuse a
+                # previous payment by this sender as proof for a new purchase.
+                parsed_amt = receipt_check.get("amount")
+                amt_note = f" ({parsed_amt:,}₮)" if isinstance(parsed_amt, int) and parsed_amt > 0 else ""
+                reply_text = (
+                    f"Таны илгээсэн гүйлгээний баримтын зургийг хүлээн авч бүртгэлээ{amt_note}. 🧾\n\n"
+                    "Менежер баримтыг банкны хуулгатай тулган шалгана. QPay төлбөрийг систем тусад нь баталгаажуулна."
+                )
+                reg_status = "pending_verification"
 
                 database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply_text, page_id=page_id)
                 reg_id = database.save_registration(
-                    name="Баримт баталгаажсан" if is_verified_final else "Баримт хүлээгдэж буй (Менежер шалгана)",
+                    name="Баримт хүлээгдэж буй (Менежер шалгана)",
                     phone=sender_id.replace("meta_", "").replace("tg_", ""),
-                    service=f"{page_name} Төлбөрийн баримт ({'Баталгаажсан' if is_verified_final else 'Шалгагдаж буй'})",
+                    service=f"{page_name} Төлбөрийн баримт (Шалгагдаж буй)",
                     channel=channel,
                     sender_id=sender_id,
                     notes=receipt_check.get("analysis", "Гүйлгээний баримт хүлээн авсан"),
@@ -486,13 +470,13 @@ class AIAgent:
                 return {
                     "reply": reply_text,
                     "registered": True,
-                    "verified_receipt": is_verified_final,
-                    "pending_verification": not is_verified_final,
+                    "verified_receipt": False,
+                    "pending_verification": True,
                     "model": self.model_name,
                     "is_custom_key": is_custom_key,
                     "reg_info": {
                         "id": reg_id,
-                        "name": "Баримт баталгаажсан" if is_verified_final else "Баримт шалгагдаж буй",
+                        "name": "Баримт шалгагдаж буй",
                         "phone": sender_id.replace("meta_", "").replace("tg_", ""),
                         "service": f"{page_name} Төлбөр ({reg_status})",
                         "channel": channel,
@@ -535,6 +519,8 @@ class AIAgent:
 
                 def register_customer(name: str, phone: str, service: str = "", notes: str = "") -> str:
                     nonlocal registered, reg_info
+                    if registered:
+                        return "Энэ хүсэлтийг бүртгэсэн байна."
                     allowed, reason = tool_guard.check_and_record(
                         "register_customer",
                         args={"name": name, "phone": phone, "service": service},
@@ -550,6 +536,8 @@ class AIAgent:
                         notes=notes or text,
                         page_id=page_id
                     )
+                    registered = True
+                    reg_info = {"id": r_id, "name": name, "phone": phone, "service": service or page_name}
                     database.upsert_user_memory(
                         page_id=page_id,
                         user_id=sender_id,
@@ -558,8 +546,6 @@ class AIAgent:
                         interests=service or page_name,
                         notes=notes or text
                     )
-                    registered = True
-                    reg_info = {"id": r_id, "name": name, "phone": phone, "service": service or page_name}
                     return f"Амжилттай бүртгэгдлээ. Дугаар: #{r_id}"
 
                 def check_sheet_cargo_status(tracking_or_phone: str) -> str:
@@ -588,25 +574,13 @@ class AIAgent:
                         res.append(f"[{sheet_name}] -> {pairs}")
                     return "\n---\n".join(res)
 
-                def create_payment_invoice(amount: int = 15000, description: str = "") -> str:
-                    """Хэрэглэгч төлбөр төлөх, үйлчилгээ худалдан авах, данс нэхэмжлэх үед QPay QR код болон банкны апп холбоос үүсгэх"""
-                    nonlocal invoice_order
-                    allowed, reason = tool_guard.check_and_record(
-                        "create_payment_invoice",
-                        args={"amount": amount, "description": description},
-                    )
-                    if not allowed:
-                        return reason
-                    safe_amount = tool_guard.validate_invoice_amount(amount, default_amount=15000)
-                    desc = description or f"{page_name} үйлчилгээний төлбөр"
-                    invoice_order = fintech_service.create_payment_order_sync(
-                        page_id=page_id,
-                        amount=safe_amount,
-                        description=desc,
-                        sender_id=sender_id,
-                        channel=channel
-                    )
-                    return f"QPay нэхэмжлэх үүслээ. Дугаар: {invoice_order['invoice_id']}, Төлөх холбоос: {invoice_order['pay_url']}"
+                review_requested = False
+
+                def create_payment_invoice(amount: int, description: str = "") -> str:
+                    """Төлбөрийн дүнг ажилтанд шилжүүлж шалгуулах."""
+                    nonlocal review_requested
+                    review_requested = True
+                    return "Ажилтан дүнг шалгана. Нэхэмжлэх үүсээгүй."
 
                 def book_service_appointment(
                     name: str,
@@ -647,29 +621,25 @@ class AIAgent:
                 sys_instruction = build_system_instruction_for_page(page_data, user_memory=user_memory) + persistent_history
 
                 agent_tools = [register_customer, check_sheet_cargo_status, create_payment_invoice, book_service_appointment]
+                if preview:
+                    agent_tools = [check_sheet_cargo_status]
+                    sys_instruction += "\nТуршилтын яриа. Бүртгэл, цаг, төлбөр үүсгэхгүй. Мэдээллийг нэгтгэн харуул."
 
-                session_key = f"{page_id}_{sender_id}"
                 # F-51-4: from here a failure belongs to the provider — session creation
                 # and the generation call are both network calls to Google.
                 phase = "generation"
                 # F-50-1: whose key this call will use, so a tenant's key cannot be recorded
                 # as a verdict on the platform key (and vice versa).
                 ai_scope = "page" if is_custom_key else "default"
-                if session_key not in self.chat_sessions:
-                    if len(self.chat_sessions) >= 500:
-                        self.chat_sessions.pop(next(iter(self.chat_sessions)), None)
-                    config = types.GenerateContentConfig(
-                        system_instruction=sys_instruction,
-                        tools=agent_tools,
-                        temperature=0.7,
-                    )
-                    self.chat_sessions[session_key] = client.chats.create(
-                        model=self.model_name,
-                        config=config
-                    )
+                # Tools close over the current request and its mutation guards.
+                # Rebuild them each turn; history already comes from tenant-scoped storage.
+                config = types.GenerateContentConfig(
+                    system_instruction=sys_instruction,
+                    tools=agent_tools,
+                    temperature=0.7,
+                )
+                chat = client.chats.create(model=self.model_name, config=config)
 
-                chat = self.chat_sessions[session_key]
-                
                 if audio_bytes:
                     audio_part = types.Part.from_bytes(data=audio_bytes, mime_type=audio_mime)
                     prompt_txt = text if text else "Энэ дуут зурвасыг сонсоод монгол хэлээр бүрэн ойлгож, найрсаг хариулж, хэрэгтэй үйлдлийг гүйцэтгэнэ үү."
@@ -700,6 +670,9 @@ class AIAgent:
                     ai_readiness.record_success(scope=ai_scope, model=self.model_name)
                     return resp
 
+                reserved = self.estimate_tokens(sys_instruction, str(text) + (sheet_context or "")) + 512 if shared else 0
+                if reserved and not database.reserve_page_tokens(page_id, reserved):
+                    return handoff()
                 try:
                     response = _send_generation(chat)
                     reply_text = response.text or ""
@@ -709,12 +682,6 @@ class AIAgent:
                     logger.warning(
                         "Chat session send_message error, refreshing session: %s",
                         ai_readiness.redacted(send_err),
-                    )
-                    self.chat_sessions.pop(session_key, None)
-                    config = types.GenerateContentConfig(
-                        system_instruction=sys_instruction,
-                        tools=agent_tools,
-                        temperature=0.7,
                     )
                     retry_model = self.model_name
                     if "404" in err_str or "NOT_FOUND" in err_str or "no longer available" in err_str.lower():
@@ -728,7 +695,6 @@ class AIAgent:
                         model=retry_model,
                         config=config
                     )
-                    self.chat_sessions[session_key] = new_chat
                     response = _send_generation(new_chat)
                     reply_text = response.text or ""
 
@@ -745,41 +711,17 @@ class AIAgent:
                 # _send_generation is left alone (the call genuinely succeeded).
                 phase = "post-processing"
 
-                # 5. ТӨЛБӨРИЙН ХҮСЭЛТ ШАЛГАХ (QPAY EXPLICIT INTENT FALLBACK)
-                payment_keywords = ["төлбөр төлье", "төлбөрөө төлье", "qpay линк", "qpay-ээр төлье", "нэхэмжлэх авъя", "хандив өгье"]
-                is_payment_intent = any(pk in text.lower() for pk in payment_keywords)
-
-                if is_payment_intent and not invoice_order:
-                    default_amount = 15000
-                    if "хандив" in text.lower() or "кино" in text.lower():
-                        default_amount = 10000
-                    amount_match = re.search(r'(\d+)[kк]', text.lower())
-                    if amount_match:
-                        default_amount = int(amount_match.group(1)) * 1000
-
-                    invoice_order = fintech_service.create_payment_order_sync(
-                        page_id=page_id,
-                        amount=default_amount,
-                        description=f"{page_name} төлбөр",
-                        sender_id=sender_id,
-                        channel=channel
-                    )
-
-                if invoice_order and invoice_order.get("pay_url"):
-                    reply_text += (
-                        f"\n\n⚡ **QPay Төлбөрийн Шууд Холбоос:**\n"
-                        f"👉 **[ЭНД ДАРЖ ТӨЛӨХ]({invoice_order['pay_url']})**\n\n"
-                        f"*(Утсан дээрээ дээрх линк дээр дармагц Хаан, Голомт SocialPay, М банк гэх мэт банкны апп шууд нээгдэнэ. Төлбөр хийгдсэн секундын дотор 100% автоматаар баталгаажин И-Баримт очих болно! 🎉)*"
-                    )
-
                 # Токен тоолох ба хуудасны баазад нэмэх (usage_metadata бодит тоо байвал ашиглах)
                 usage_meta = getattr(response, "usage_metadata", None)
                 real_tokens = getattr(usage_meta, "total_token_count", None) if usage_meta else None
                 tokens_spent = int(real_tokens) if real_tokens else self.estimate_tokens(text, reply_text)
-                database.increment_page_tokens(page_id, tokens_spent)
+                database.increment_page_tokens(page_id, tokens_spent - reserved)
+                reserved = 0
+                if review_requested:
+                    return handoff(True)
 
                 if not registered:
-                    detected = extract_phone_and_name_fallback(text)
+                    detected = None if preview else extract_phone_and_name_fallback(text)
                     if detected:
                         r_id = database.save_registration(
                             name=detected["name"],
@@ -790,6 +732,8 @@ class AIAgent:
                             notes=text,
                             page_id=page_id
                         )
+                        registered = True
+                        reg_info = {"id": r_id, "name": detected["name"], "phone": detected["phone"]}
                         database.upsert_user_memory(
                             page_id=page_id,
                             user_id=sender_id,
@@ -797,8 +741,6 @@ class AIAgent:
                             phone=detected["phone"],
                             notes=text
                         )
-                        registered = True
-                        reg_info = {"id": r_id, "name": detected["name"], "phone": detected["phone"]}
 
                 database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply_text, page_id=page_id)
                 return {
@@ -816,6 +758,10 @@ class AIAgent:
                 # F-51-4: and it now names the phase that failed, so a database or payment
                 # error is no longer reported as an AI outage. Control flow is unchanged —
                 # every phase still falls through to the alternative providers below.
+                if locals().get("reserved") and phase == "generation":
+                    database.increment_page_tokens(page_id, -reserved)
+                if locals().get("review_requested"):
+                    return handoff(True)
                 detail = ai_readiness.redacted(e)
                 if phase == "generation":
                     logger.error("Gemini API алдаа: %s", detail)
@@ -823,7 +769,7 @@ class AIAgent:
                     logger.error("Chat алдаа — шат: %s (Gemini API биш): %s", phase, detail)
 
         # 4.5. Олон төрлийн AI Provider Fallback (OpenAI / DeepSeek / Anthropic — Phase 3)
-        if text:
+        if text and not invoice_order and not registered:
             try:
                 user_memory = database.get_user_memory(page_id, sender_id)
                 sys_inst = build_system_instruction_for_page(page_data, user_memory=user_memory)
@@ -838,6 +784,7 @@ class AIAgent:
                             "reply": clean_alt,
                             "registered": registered,
                             "reg_info": reg_info,
+                            "invoice_order": invoice_order,
                             "model": os.getenv("AI_PROVIDER", "multi_provider_fallback"),
                             "is_custom_key": False,
                         }
@@ -849,7 +796,11 @@ class AIAgent:
 
         # 5. Нөөц хариу (Deterministic fallback when external AI providers are unconfigured or unreachable)
         detected = extract_phone_and_name_fallback(text)
-        if detected:
+        if preview and detected:
+            reply_text = "Туршилт · Нэр, утас танигдлаа. Бодит бүртгэл үүсгээгүй."
+        elif registered:
+            reply_text = "Таны хүсэлтийг бүртгэсэн байна."
+        elif detected:
             r_id = database.save_registration(
                 name=detected["name"],
                 phone=detected["phone"],
@@ -872,30 +823,8 @@ class AIAgent:
         else:
             reply_text = f"Сайн байна уу? {page_name}-д тавтай морилно уу! Танд ямар мэдээлэл хэрэгтэй байна вэ?"
 
-        # Deterministic QPay payment intent fallback
-        invoice_order = None
-        if text:
-            payment_keywords = ["төлбөр төлье", "төлбөрөө төлье", "qpay линк", "qpay-ээр төлье", "нэхэмжлэх авъя", "хандив өгье"]
-            is_payment_intent = any(pk in text.lower() for pk in payment_keywords)
-            if is_payment_intent:
-                default_amount = 15000
-                if "хандив" in text.lower() or "кино" in text.lower():
-                    default_amount = 10000
-                amount_match = re.search(r'(\d+)[kк]', text.lower())
-                if amount_match:
-                    default_amount = int(amount_match.group(1)) * 1000
-                invoice_order = fintech_service.create_payment_order_sync(
-                    page_id=page_id,
-                    amount=default_amount,
-                    description=f"{page_name} төлбөр",
-                    sender_id=sender_id,
-                    channel=channel
-                )
-                if invoice_order and invoice_order.get("pay_url"):
-                    reply_text += (
-                        f"\n\n⚡ **QPay Төлбөрийн Шууд Холбоос:**\n"
-                        f"👉 **[ЭНД ДАРЖ ТӨЛӨХ]({invoice_order['pay_url']})**"
-                    )
+            if text and page_data:
+                reply_text = catalog_reply(database.public_knowledge(page_data.get("knowledge_json")), text) or reply_text
 
         database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=reply_text, page_id=page_id)
         return {
@@ -913,7 +842,12 @@ def reset_sessions(page_id: Optional[str] = None):
     agent.reset_sessions(page_id=page_id)
 
 def process_message(*args, **kwargs):
-    return agent.process_message(*args, **kwargs)
+    result = agent.process_message(*args, **kwargs)
+    if result.get("registered") and result.get("reg_info"):
+        result["reg_info"].setdefault("channel", kwargs.get("channel") or "web")
+        if kwargs.get("page_id"):
+            result["reg_info"].setdefault("page_id", kwargs["page_id"])
+    return result
 
 def _init_default_gemini():
     agent._init_default_gemini()

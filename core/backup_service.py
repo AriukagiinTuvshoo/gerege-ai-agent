@@ -8,7 +8,10 @@ import hashlib
 import subprocess
 import logging
 from datetime import datetime
-from typing import Dict, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, Any, List, Optional, Tuple
+
+if TYPE_CHECKING:
+    from core import db_bounds
 
 import database
 from core import backup_archive

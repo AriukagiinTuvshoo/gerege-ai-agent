@@ -332,7 +332,8 @@ def _systemd_query(
 ) -> Tuple[bool, bool, bool, str]:
     """Ask systemd whether the unit is enabled/active. Never raises."""
     runner = run or subprocess.run
-    if shutil.which("systemctl") is None:
+    # An injected runner supplies its own systemctl, independent of the host PATH.
+    if run is None and shutil.which("systemctl") is None:
         return False, False, False, "systemctl not found on PATH"
     try:
         probe = runner(

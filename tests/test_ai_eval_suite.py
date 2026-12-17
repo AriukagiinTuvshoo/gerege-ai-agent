@@ -112,17 +112,18 @@ def test_eval_5_appointment_booking():
 
 
 def test_eval_6_qpay_payment_flow():
-    """6. QPay payment order generation & amount validation"""
+    """6. Untrusted QPay amount requires operator approval"""
     res = agent.process_message(
         text="QPay төлбөр төлье 20k",
-        sender_id="eval_qpay_user",
+        sender_id=f"eval_qpay_{os.urandom(3).hex()}",
         channel="web",
         page_id=database.DEFAULT_PAGE_ID,
     )
     reply = res.get("reply", "")
-    assert "/pay/QP-" in reply or "/pay/INV-" in reply
-    assert res.get("invoice_order") is not None
-    assert int(res["invoice_order"].get("amount", 0)) == 20000
+    assert "/pay/" not in reply
+    assert res["payment_review_required"] is True
+    assert res["human_takeover"] is True
+    assert res["invoice_order"] is None
 
 
 def test_eval_7_receipt_upload_never_confirms_payment_alone():
@@ -245,9 +246,10 @@ def test_eval_11_ci_no_api_key_deterministic_pipeline():
             page_id=database.DEFAULT_PAGE_ID,
         )
         reply = pay_res.get("reply", "")
-        assert "/pay/INV-" in reply or "/pay/QP-" in reply
-        assert pay_res.get("invoice_order") is not None
-        assert int(pay_res["invoice_order"].get("amount", 0)) == 35000
+        assert "/pay/" not in reply
+        assert pay_res["payment_review_required"] is True
+        assert pay_res["human_takeover"] is True
+        assert pay_res["invoice_order"] is None
     finally:
         agent.agent.default_client = orig_client
 

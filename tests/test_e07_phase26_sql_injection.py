@@ -570,7 +570,7 @@ def test_no_suppression_was_added_to_a_file_outside_the_audited_set():
         parts = set(path.parts)
         if ".git" in parts or ".scratch" in parts or "tests" in parts:
             continue
-        relative = str(path.relative_to(REPO_ROOT))
+        relative = path.relative_to(REPO_ROOT).as_posix()
         if relative in SUPPRESSED_FILES:
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")

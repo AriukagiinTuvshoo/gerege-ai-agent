@@ -141,7 +141,7 @@ class TestCaddyLogRedaction:
         If the application ever stops accepting query-string tokens, the redaction below
         becomes belt-and-braces rather than load-bearing — and this test will say so.
         """
-        source = _read("main.py")
+        source = _read("core/security.py")
         assert 'request.query_params.get("token")' in source, (
             "the app no longer reads tokens from the query string; the Caddyfile "
             "redaction comment is now stale"
@@ -461,13 +461,14 @@ def _boot_with_env(overrides):
     before the gate under test is ever reached, so the test would pass or fail for a reason
     that has nothing to do with what it asserts. This must be hermetic.
     """
+    import tempfile
     env = {
         k: v for k, v in os.environ.items()
         if k not in overrides and k not in ("DATABASE_URL", "DB_PATH")
     }
     env.update(overrides)
     env["DB_PATH"] = os.path.join(
-        os.environ.get("TMPDIR", "/tmp"), f"p37_isolation_{os.getpid()}.db"
+        tempfile.gettempdir(), f"p37_isolation_{os.getpid()}.db"
     )
     env["PYTHONPATH"] = REPO_ROOT
     script = (

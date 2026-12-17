@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import database
+from core.channel_settings import channel_env
 import n8n_bridge
 from core import security as core_security
 
@@ -128,7 +129,7 @@ async def save_n8n_config(payload: N8nConfigUpdate, request: Request):
         raise HTTPException(status_code=404, detail=str(exc))
 
     try:
-        database.log_audit(
+        database.record_audit_log(
             page_id=target_page_id,
             actor_role="operator",
             actor_id="n8n_config",
@@ -310,11 +311,11 @@ async def inbound_n8n_action(payload: N8nActionRequest, request: Request):
         }
 
     if action in ("update_order_status", "update_lead_status"):
-        if not payload.registration_id or not payload.status:
+        if not payload.registration_id or not (payload.status or "").strip():
             raise HTTPException(status_code=400, detail="registration_id болон status шаардлагатай.")
         # Strict branch ownership check — never allow updating another branch's registration!
-        own_regs = database.get_all_registrations(page_id=branch_id)
-        if not any(int(r.get("id") or 0) == int(payload.registration_id) for r in own_regs):
+        lead = database.get_lead_by_id(payload.registration_id)
+        if not lead or str(lead.get("page_id")) != branch_id:
             raise HTTPException(
                 status_code=404,
                 detail=f"#{payload.registration_id} захиалга '{branch_id}' салбарт олдсонгүй.",
@@ -332,8 +333,10 @@ async def inbound_n8n_action(payload: N8nActionRequest, request: Request):
         msg = (payload.message or "").strip()
         if not msg:
             raise HTTPException(status_code=400, detail="message шаардлагатай.")
-        bot_token = (page_obj.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN", "")).strip()
-        chat_id = (payload.chat_id or page_obj.get("telegram_manager_chat_id") or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "")).strip()
+        bot_token = (page_obj.get("telegram_bot_token") or channel_env(branch_id, "TELEGRAM_BOT_TOKEN")).strip()
+        chat_id = (page_obj.get("telegram_manager_chat_id") or channel_env(branch_id, "TELEGRAM_MANAGER_CHAT_ID")).strip()
+        if payload.chat_id and payload.chat_id.strip() != chat_id:
+            raise HTTPException(status_code=403, detail="Салбарын менежерийн чат зөрж байна.")
         if not bot_token or not chat_id:
             raise HTTPException(status_code=400, detail="Салбарын Telegram бот эсвэл менежерийн chat_id тохируулагдаагүй байна.")
         async with httpx.AsyncClient(timeout=10.0) as client:
@@ -354,12 +357,15 @@ async def inbound_n8n_action(payload: N8nActionRequest, request: Request):
         if not msg or not recipient_id:
             raise HTTPException(status_code=400, detail="recipient_id болон message шаардлагатай.")
         page_token = (page_obj.get("page_access_token") or "").strip()
+        if not database.session_belongs_to_page(f"meta_{recipient_id}", page_id=branch_id):
+            raise HTTPException(status_code=404, detail="Энэ салбарын чат олдсонгүй.")
         if not page_token:
             raise HTTPException(status_code=400, detail="Энэ салбарт Facebook Page Token холбогдоогүй байна.")
         graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
         async with httpx.AsyncClient(timeout=10.0) as client:
             fb_res = await client.post(
-                f"https://graph.facebook.com/{graph_ver}/me/messages?access_token={page_token}",
+                f"https://graph.facebook.com/{graph_ver}/me/messages",
+                headers={"Authorization": f"Bearer {page_token}"},
                 json={
                     "recipient": {"id": recipient_id},
                     "messaging_type": "RESPONSE",

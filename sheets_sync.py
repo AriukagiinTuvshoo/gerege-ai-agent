@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import re
+from urllib.parse import quote
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -24,7 +25,7 @@ logger = logging.getLogger("sheets_sync")
 
 MAX_PDF_BYTES = 8 * 1024 * 1024  # 8 MB
 MAX_PDF_CHARS = 24000
-_SPREADSHEET_ID_RE = re.compile(r"/spreadsheets/d/([a-zA-Z0-9-_]+)")
+_SPREADSHEET_ID_RE = re.compile(r"^https://docs\.google\.com/spreadsheets/d/([a-zA-Z0-9_-]{20,80})(?:[/?#]|$)")
 _PLAIN_SHEET_ID_RE = re.compile(r"^[a-zA-Z0-9-_]{20,80}$")
 
 
@@ -42,7 +43,7 @@ def extract_spreadsheet_id(raw_url_or_id: str) -> str:
         return m.group(1)
     if _PLAIN_SHEET_ID_RE.match(val):
         return val
-    return val[:120]
+    return ""
 
 
 def extract_pdf_text(pdf_bytes: bytes, filename: str = "catalog.pdf") -> Dict[str, Any]:
@@ -62,7 +63,7 @@ def extract_pdf_text(pdf_bytes: bytes, filename: str = "catalog.pdf") -> Dict[st
         from pypdf import PdfReader
 
         reader = PdfReader(io.BytesIO(pdf_bytes))
-        pages_read = len(reader.pages)
+        pages_read = min(len(reader.pages), 60)
         for pg in reader.pages[:60]:
             try:
                 txt = pg.extract_text() or ""
@@ -77,7 +78,7 @@ def extract_pdf_text(pdf_bytes: bytes, filename: str = "catalog.pdf") -> Dict[st
 
             engine = "pymupdf"
             with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
-                pages_read = len(doc)
+                pages_read = min(len(doc), 60)
                 for idx in range(min(pages_read, 60)):
                     txt = doc[idx].get_text("text") or ""
                     if txt.strip():
@@ -144,12 +145,17 @@ def get_branch_sheets_config(page_obj: Optional[Dict[str, Any]]) -> Dict[str, An
         "has_secret": bool(secret_plain),
         "webhook_secret_masked": n8n_bridge._mask_secret(secret_plain),
         "health": {
+            "pending_ids": [int(k) for k in (gs.get("pending_rows") or {}) if str(k).isdigit()],
             "last_sync_at": str(gs.get("last_sync_at") or ""),
             "last_sync_ok": gs.get("last_sync_ok"),
             "last_sync_status_code": int(gs.get("last_sync_status_code") or 0),
-            "last_sync_error": str(gs.get("last_sync_error") or ""),
+            "last_sync_error": n8n_bridge.safe_error(gs.get("last_sync_error")),
         },
     }
+
+
+def valid_tab(name: str) -> bool:
+    return bool(name and len(name) <= 100 and not re.search(r"[\x00-\x1f\[\]*?:/\\]", name))
 
 
 def save_branch_sheets_config(
@@ -196,6 +202,14 @@ def save_branch_sheets_config(
 
     final_enabled = bool(prev_gs.get("enabled", False)) if enabled is None else bool(enabled)
 
+    if (clean_sheet or final_enabled) and not extract_spreadsheet_id(clean_sheet):
+        raise ValueError("Google Sheets URL эсвэл хүснэгтийн ID буруу байна.")
+    if final_enabled and not clean_webhook:
+        raise ValueError("Синк идэвхжүүлэхэд webhook URL шаардлагатай.")
+    if not valid_tab(clean_tab):
+        raise ValueError("Хүснэгтийн табын нэр буруу байна.")
+    if (clean_sheet, clean_tab, clean_webhook) != tuple(prev_gs.get(k) for k in ("sheet_url_or_id", "tab_name", "webhook_url")):
+        prev_gs = {k: v for k, v in prev_gs.items() if not k.startswith("last_")}
     integrations["google_sheets"] = {
         **prev_gs,
         "enabled": final_enabled,
@@ -208,22 +222,13 @@ def save_branch_sheets_config(
     }
     kb["_integrations"] = integrations
 
-    database.save_page(
-        page_id=str(page_id),
-        name=page_obj.get("name", "Page"),
-        category=page_obj.get("category", "general"),
-        page_access_token=page_obj.get("page_access_token", ""),
-        verify_token=page_obj.get("verify_token") or "",
-        knowledge_json=json.dumps(kb, ensure_ascii=False, indent=2),
-        gemini_api_key=page_obj.get("gemini_api_key", ""),
-        monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
-        is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
-    )
+    n8n_bridge.persist_knowledge(page_obj, kb)
 
     return get_branch_sheets_config(database.get_page(str(page_id)))
 
 
-def _record_sheets_status(page_id: str, ok: bool, status_code: int, error: str = "") -> None:
+def _record_sheets_status(page_id: str, ok: bool, status_code: int, error: str = "", *,
+                          row=None, attempts=3) -> None:
     try:
         page_obj = database.get_page(str(page_id))
         if not page_obj:
@@ -231,6 +236,14 @@ def _record_sheets_status(page_id: str, ok: bool, status_code: int, error: str =
         kb = _parse_kb(page_obj)
         integrations = dict(kb.get("_integrations") or {}) if isinstance(kb.get("_integrations"), dict) else {}
         prev_gs = dict(integrations.get("google_sheets") or {}) if isinstance(integrations.get("google_sheets"), dict) else {}
+        if row and not row.get("is_test") and str(row.get("registration_id")).isdigit():
+            key = str(row["registration_id"])
+            pending = dict(prev_gs.get("pending_rows") or {})
+            if ok:
+                pending.pop(key, None)
+            else:
+                pending[key] = {"amount": row.get("amount", 0)}
+            prev_gs["pending_rows"] = pending
         prev_gs.update({
             "last_sync_at": _utc_now_iso(),
             "last_sync_ok": bool(ok),
@@ -239,18 +252,10 @@ def _record_sheets_status(page_id: str, ok: bool, status_code: int, error: str =
         })
         integrations["google_sheets"] = prev_gs
         kb["_integrations"] = integrations
-        database.save_page(
-            page_id=str(page_id),
-            name=page_obj.get("name", "Page"),
-            category=page_obj.get("category", "general"),
-            page_access_token=page_obj.get("page_access_token", ""),
-            verify_token=page_obj.get("verify_token") or "",
-            knowledge_json=json.dumps(kb, ensure_ascii=False, indent=2),
-            gemini_api_key=page_obj.get("gemini_api_key", ""),
-            monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
-            is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
-        )
+        n8n_bridge.persist_knowledge(page_obj, kb)
     except Exception as exc:
+        if isinstance(exc, ValueError) and attempts > 1:
+            return _record_sheets_status(page_id, ok, status_code, error, row=row, attempts=attempts-1)
         logger.warning("google_sheets health telemetry update skipped: %s", type(exc).__name__)
 
 
@@ -293,6 +298,10 @@ async def append_branch_sheet_row(
     if not page_obj:
         return {"delivered": False, "skipped": True, "reason": "branch_not_found"}
 
+    if str(page_obj["page_id"]) != str(branch_id) or not page_obj.get("is_active", True):
+        return {"delivered": False, "skipped": True, "reason": "branch_unavailable"}
+    if str(reg_info.get("page_id") or branch_id) != str(branch_id):
+        return {"delivered": False, "skipped": True, "reason": "branch_mismatch"}
     cfg = get_branch_sheets_config(page_obj)
     if not force_test and not cfg["enabled"]:
         return {"delivered": False, "skipped": True, "reason": "sheets_sync_disabled"}
@@ -311,10 +320,13 @@ async def append_branch_sheet_row(
     if force_test:
         row["is_test"] = True
 
+    if not spreadsheet_id or not valid_tab(tab_name):
+        _record_sheets_status(str(branch_id), False, 0, "Хүснэгтийн тохиргоог шалгана уу.", row=row)
+        return {"delivered": False, "error": "Хүснэгтийн ID болон табын нэрийг шалгана уу."}
+
     if not webhook_url:
         err = "Google Apps Script / Webhook URL тохируулаагүй байна."
-        if force_test:
-            _record_sheets_status(str(branch_id), False, 0, err)
+        _record_sheets_status(str(branch_id), False, 0, err, row=row)
         return {
             "delivered": False,
             "skipped": not force_test,
@@ -328,7 +340,7 @@ async def append_branch_sheet_row(
     try:
         webhook_url = n8n_bridge.validate_n8n_webhook_url(webhook_url)
     except ValueError as exc:
-        _record_sheets_status(str(branch_id), False, 0, str(exc))
+        _record_sheets_status(str(branch_id), False, 0, "Webhook тохиргоо буруу байна.", row=row)
         return {
             "delivered": False,
             "skipped": False,
@@ -351,17 +363,23 @@ async def append_branch_sheet_row(
         "Content-Type": "application/json; charset=utf-8",
         "User-Agent": "Gerege-AI-Sheets-Sync/1.0",
         "X-Gerege-Branch-Id": str(branch_id),
-        "X-Gerege-Tab": tab_name,
+        "X-Gerege-Tab": quote(tab_name, safe=""),
     }
+    n8n_bridge.set_delivery_key(headers, branch_id, "sheets.append", row)
     if secret:
         headers["X-Gerege-Signature"] = n8n_bridge.sign_payload(raw_body, secret)
 
     try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+        async with httpx.AsyncClient(timeout=10.0, transport=n8n_bridge.AsyncWebhookTransport(), trust_env=False) as client:
             res = await client.post(webhook_url, content=raw_body, headers=headers)
-        ok = 200 <= res.status_code < 300
-        err_msg = "" if ok else f"HTTP {res.status_code}: {(res.text or '')[:140]}"
-        _record_sheets_status(str(branch_id), ok, res.status_code, err_msg)
+            # Only retrieve Apps Script ContentService output, never forward the signed POST.
+            if res.status_code in (302, 303) and httpx.URL(webhook_url).host == "script.google.com":
+                location = res.headers.get("location", "")
+                if location.startswith("https://script.googleusercontent.com/"):
+                    res = await client.get(location)
+        err_msg = n8n_bridge.delivery_error(res)
+        ok = not err_msg
+        _record_sheets_status(str(branch_id), ok, res.status_code, err_msg, row=row)
         return {
             "delivered": ok,
             "skipped": False,
@@ -371,11 +389,10 @@ async def append_branch_sheet_row(
             "spreadsheet_id": spreadsheet_id,
             "tab_name": tab_name,
             "row": row,
-            "response_excerpt": (res.text or "")[:200],
         }
     except Exception as exc:
-        err_msg = f"{type(exc).__name__}: {str(exc)[:180]}"
-        _record_sheets_status(str(branch_id), False, 0, err_msg)
+        err_msg = "Webhook илгээж чадсангүй. Холболтыг шалгана уу."
+        _record_sheets_status(str(branch_id), False, 0, err_msg, row=row)
         logger.warning("Google Sheets sync failed for branch %s: %s", branch_id, type(exc).__name__)
         return {
             "delivered": False,

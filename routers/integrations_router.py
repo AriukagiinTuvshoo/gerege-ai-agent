@@ -60,7 +60,9 @@ async def import_pdf_catalog(
     if not fname.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Зөвхөн .pdf өргөтгөлтэй файл оруулна уу.")
 
-    pdf_bytes = await file.read()
+    pdf_bytes = await file.read(sheets_sync.MAX_PDF_BYTES + 1)
+    if len(pdf_bytes) > sheets_sync.MAX_PDF_BYTES:
+        raise HTTPException(status_code=413, detail="PDF файл 8 MB-аас хэтэрсэн байна.")
     try:
         pdf_res = sheets_sync.extract_pdf_text(pdf_bytes, filename=fname)
     except ValueError as exc:
@@ -90,23 +92,23 @@ async def import_pdf_catalog(
         )
         new_services = extracted.get("services") or []
         new_faqs = extracted.get("faqs") or []
-        services_added = len(new_services)
-        faqs_added = len(new_faqs)
         category = str(extracted.get("category") or category)
 
         # Preserve `_integrations`, `bank`, `links` while merging extracted services/FAQs/company info
         prev_services = existing_kb.get("services") if isinstance(existing_kb.get("services"), list) else []
         prev_faqs = existing_kb.get("faqs") if isinstance(existing_kb.get("faqs"), list) else []
-        existing_srv_names = {str(s.get("name") or "").strip().lower() for s in prev_services if isinstance(s, dict)}
-        merged_services = list(prev_services) + [
-            s for s in new_services
-            if isinstance(s, dict) and str(s.get("name") or "").strip().lower() not in existing_srv_names
-        ]
-        existing_faq_qs = {str(f.get("question") or "").strip().lower() for f in prev_faqs if isinstance(f, dict)}
-        merged_faqs = list(prev_faqs) + [
-            f for f in new_faqs
-            if isinstance(f, dict) and str(f.get("question") or "").strip().lower() not in existing_faq_qs
-        ]
+        def merge_unique(previous, incoming, key):
+            merged = list(previous)
+            seen = {str(item.get(key) or "").strip().casefold() for item in previous if isinstance(item, dict)}
+            for item in incoming:
+                name = str(item.get(key) or "").strip().casefold() if isinstance(item, dict) else ""
+                if name and name not in seen:
+                    merged.append(item)
+                    seen.add(name)
+            return merged, len(merged) - len(previous)
+
+        merged_services, services_added = merge_unique(prev_services, new_services, "name")
+        merged_faqs, faqs_added = merge_unique(prev_faqs, new_faqs, "question")
 
         prev_company = existing_kb.get("company") if isinstance(existing_kb.get("company"), dict) else {}
         ext_company = extracted.get("company") if isinstance(extracted.get("company"), dict) else {}
@@ -117,8 +119,8 @@ async def import_pdf_catalog(
                 **prev_company,
                 **{k: v for k, v in ext_company.items() if v},
             },
-            "services": merged_services or new_services,
-            "faqs": merged_faqs or new_faqs,
+            "services": merged_services,
+            "faqs": merged_faqs,
             "catalog_source_pdf": {
                 "filename": fname,
                 "pages_read": pdf_res["pages_read"],
@@ -128,13 +130,15 @@ async def import_pdf_catalog(
         }
     else:
         prev_company = existing_kb.get("company") if isinstance(existing_kb.get("company"), dict) else {}
+        description = str(prev_company.get("description") or "").strip()
+        excerpt = pdf_res["text"][:3000].strip()
+        if excerpt not in description:
+            description = (description + "\n\n" + excerpt).strip()
         merged_kb = {
             **existing_kb,
             "company": {
                 **prev_company,
-                "description": (
-                    (str(prev_company.get("description") or "").strip() + "\n\n" + pdf_res["text"][:3000]).strip()
-                ),
+                "description": description,
             },
             "catalog_source_pdf": {
                 "filename": fname,
@@ -158,7 +162,7 @@ async def import_pdf_catalog(
     agent.reset_sessions(target_id)
 
     try:
-        database.log_audit(
+        database.record_audit_log(
             page_id=target_id,
             actor_role="operator",
             actor_id="pdf_import",
@@ -247,7 +251,7 @@ async def save_sheets_sync_config(payload: SheetsConfigUpdate, request: Request)
         raise HTTPException(status_code=404, detail=str(exc))
 
     try:
-        database.log_audit(
+        database.record_audit_log(
             page_id=target_id,
             actor_role="operator",
             actor_id="sheets_sync_config",
@@ -323,3 +327,27 @@ async def test_sheets_sync(payload: SheetsTestRequest, request: Request):
         "row_sent": res.get("row", {}),
         "health": refreshed["health"],
     }
+
+
+@router.post("/api/sheets-sync/retry/{lead_id}")
+async def retry_sheet_row(lead_id: int, request: Request, page_id: str):
+    """Retry just the failed sheet write. Never replay payment, n8n or chat."""
+    pid = await core_security.enforce_tenant_scope(
+        request, requested_page_id=page_id, require_auth=True, allow_admin_all=False,
+        permission="knowledge:write",
+    )
+    page = database.get_page(pid)
+    cfg = sheets_sync.get_branch_sheets_config(page)
+    if not page or not page.get("is_active") or not cfg["enabled"]:
+        raise HTTPException(409, "Салбар болон хүснэгтийн холболтоо шалгана уу.")
+    pending = sheets_sync._parse_kb(page)["_integrations"]["google_sheets"].get("pending_rows", {})
+    lead = database.get_lead_by_id(lead_id)
+    if not lead or str(lead["page_id"]) != str(pid) or str(lead_id) not in pending:
+        raise HTTPException(404, "Дахин илгээх бүртгэл олдсонгүй.")
+    if not database.claim_notification_lock(f"sheet_retry:{pid}:{lead_id}", channel="sheets", ttl_seconds=30):
+        raise HTTPException(409, "30 секунд хүлээгээд дахин шалгана уу.")
+    lead["amount"] = pending[str(lead_id)].get("amount", 0)
+    result = await sheets_sync.append_branch_sheet_row(pid, lead, channel=lead.get("channel") or "web")
+    if not result.get("delivered"):
+        raise HTTPException(502, "Мөр илгээгдсэнгүй. Холболтоо шалгана уу.")
+    return {"ok": True, "registration_id": lead_id}

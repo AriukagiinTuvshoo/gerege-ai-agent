@@ -18,7 +18,7 @@ import retention_service
 import appointment_service
 from core.task_queue import task_queue
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("gerege.worker")
 

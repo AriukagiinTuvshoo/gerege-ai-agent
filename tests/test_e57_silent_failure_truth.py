@@ -680,14 +680,14 @@ class TestF574KnowledgeFallbackIsLogged:
         import json
         return json.loads(response.body.decode("utf-8")), caplog.text
 
-    def test_a_corrupt_page_value_serves_the_default_and_says_so(self, monkeypatch, caplog):
+    def test_corrupt_tenant_knowledge_never_serves_the_default(self, monkeypatch, caplog):
         body, text = self._call(
             monkeypatch, '{"bank_accounts": {"khaan": "P57 corrupt",,', caplog)
 
-        assert body == {"company": {"name": "DEFAULT DEPLOYMENT KB"}}
+        assert body == {}
         assert "p57_probe" in text, "the warning must name the page whose knowledge was unusable"
         assert "JSONDecodeError" in text, "the warning must carry the parse failure"
-        assert "default knowledge base" in text
+        assert "default knowledge base" not in text
 
     def test_a_valid_page_value_is_returned_without_a_warning(self, monkeypatch, caplog):
         body, text = self._call(
@@ -713,13 +713,13 @@ class TestF574KnowledgeFallbackIsLogged:
         with caplog.at_level(logging.WARNING, logger="ai_agent_app"):
             response = asyncio.run(main.get_knowledge(None, page_id="p57_probe"))
 
-        assert json.loads(response.body.decode("utf-8")) == {"company": {"name": "D"}}
+        assert json.loads(response.body.decode("utf-8")) == {}
         assert caplog.text.strip() == ""
 
     def test_the_response_shape_is_unchanged_for_consumers(self, monkeypatch, caplog):
         """The fix must not wrap the payload: consumers read arbitrary KB keys."""
         body, _ = self._call(monkeypatch, '{"a": 1', caplog)
-        assert set(body) == {"company"}, (
+        assert body == {}, (
             "no status/error wrapper may be added to /api/knowledge"
         )
 

@@ -280,6 +280,7 @@ def test_qpay_callback_provider_auth_failure_preserves_pending():
         amount=80000,
         description="Auth Fail Callback Test",
         sender_id="auth_user",
+        qpay_invoice_id="obj_auth_fail",
     )
     inv_id = inv["invoice_id"]
 
@@ -310,6 +311,7 @@ def test_qpay_callback_provider_verification_failure_preserves_pending():
         amount=90000,
         description="Verification Fail Callback Test",
         sender_id="ver_user",
+        qpay_invoice_id="obj_ver_fail",
     )
     inv_id = inv["invoice_id"]
 
@@ -339,6 +341,7 @@ def test_qpay_callback_amount_mismatch_preserves_pending():
         amount=100000,
         description="Amount Mismatch Test",
         sender_id="amt_user",
+        qpay_invoice_id="obj_amt_mismatch",
     )
     inv_id = inv["invoice_id"]
 
@@ -369,6 +372,7 @@ def test_qpay_callback_verified_success_and_idempotent_duplicate():
         amount=60000,
         description="Verified Success Test",
         sender_id="succ_user",
+        qpay_invoice_id="obj_succ_1",
     )
     inv_id = inv["invoice_id"]
 
@@ -381,7 +385,7 @@ def test_qpay_callback_verified_success_and_idempotent_duplicate():
 
     mock_check_result = {
         "verified": True,
-        "provider_payment_id": "QPAY_TX_998877",
+        "provider_payment_id": f"QPAY_TX_{inv_id}",
         "paid_amount": 60000,
         "currency": "MNT",
     }
@@ -399,7 +403,7 @@ def test_qpay_callback_verified_success_and_idempotent_duplicate():
 
         fresh_inv = database.get_invoice(inv_id)
         assert fresh_inv["status"] == "PAID"
-        assert fresh_inv["provider_payment_id"] == "QPAY_TX_998877"
+        assert fresh_inv["provider_payment_id"] == f"QPAY_TX_{inv_id}"
         assert fresh_inv["callback_verified"] == 1
         initial_paid_at = fresh_inv["paid_at"]
 

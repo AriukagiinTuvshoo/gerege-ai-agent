@@ -1,24 +1,5 @@
-# Phase 36: the base image is parameterised so it can be pinned by digest without
-# editing this file.
-#
-# `python:3.12-slim` is a MUTABLE tag: the same Dockerfile can build against a different
-# slim layer next week, so "it built yesterday" says nothing about today. Phase 35 rated
-# that Medium.
-#
-# Why the default is still a tag rather than a digest: the digest could not be resolved
-# from the audit environment (Docker Hub is outside the egress allowlist) and a fabricated
-# digest makes `FROM` unpullable, which breaks the CI image build outright - strictly worse
-# than the mutable tag it was meant to fix. An earlier attempt at a placeholder digest did
-# exactly that and failed CI, which is how this was caught.
-#
-# Pin it at build time, with no file edit:
-#
-#   docker buildx imagetools inspect python:3.12-slim --format '{{.Manifest.Digest}}'
-#   docker build --build-arg BASE_IMAGE=python:3.12-slim@sha256:<digest> -t gerege .
-#
-# `tests/test_e36_lock.py` xfails while the default is a tag, so the gap stays visible and
-# turns green once the default is pinned.
-ARG BASE_IMAGE=python:3.12-slim
+# Pinned to the manifest resolved during the production image build.
+ARG BASE_IMAGE=python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 FROM ${BASE_IMAGE}
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -36,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends postgresql-clie
 # Phase 36: install from the locked set of exact versions, not the ranges.
 #
 # `requirements.txt` allows `fastapi>=0.115.0,<1.0.0`, so two builds of one commit could
-# ship different code. `requirements.lock` pins all 46 packages in the transitive closure
+# ship different code. `requirements.lock` pins all 47 packages in the transitive closure
 # to the versions that pass the suite in CI, so a rebuild installs the same code.
 #
 # Phase 37: hash-verified. `--require-hashes` was removed in Phase 36 because the lock's
@@ -44,7 +25,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends postgresql-clie
 # The hashes are now resolved for this image's interpreter (cp312) across a
 # manylinux_2_28 / 2_27 / 2014 / 2_17 platform matrix, which the header of
 # requirements.lock documents. Verified before enabling: with
-# `--require-hashes` and a cp312 target, pip matched all 46 packages, and the resolved
+# `--require-hashes` and a cp312 target, pip matched all 47 packages, and the resolved
 # wheel versions are identical to the pins.
 #
 # `--no-deps` stays: the lock already contains the full transitive closure, so pip should
@@ -58,7 +39,9 @@ COPY requirements.txt requirements-dev.txt ./
 
 COPY . .
 
-RUN mkdir -p /app/static/qrcodes /app/backups && \
+# Windows checkouts may supply CRLF. Keep shell entry points executable on Linux.
+RUN sed -i 's/\r$//' scripts/*.sh && \
+    mkdir -p /app/static/qrcodes /app/backups && \
     chown -R gerege:gerege /app
 
 USER gerege

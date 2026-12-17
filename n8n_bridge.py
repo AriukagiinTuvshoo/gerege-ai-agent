@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import ipaddress
+import asyncio
+import re
 import json
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from urllib.parse import urlparse
+from core import outbound_http
 
 import httpx
 
@@ -49,36 +50,98 @@ def _utc_now_iso() -> str:
 
 
 def _mask_secret(raw: str) -> str:
-    s = (raw or "").strip()
-    if not s:
-        return ""
-    if len(s) <= 6:
-        return "•" * len(s)
-    return f"{s[:3]}••••{s[-3:]}"
+    return "••••••••" if raw else ""
 
 
 def validate_n8n_webhook_url(url: str) -> str:
-    """Validate an outbound webhook URL (blocks non-HTTP schemes and cloud metadata IPs)."""
     clean = (url or "").strip()
     if not clean:
         return ""
-    parsed = urlparse(clean)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise ValueError("Webhook URL нь http:// эсвэл https:// эхлэлтэй хүчинтэй хаяг байх ёстой.")
-    host = (parsed.hostname or "").strip().lower()
-    if not host:
-        raise ValueError("Webhook URL-ийн хост нэр буруу байна.")
-
-    if host in ("169.254.169.254", "metadata.google.internal", "metadata"):
-        raise ValueError("Дотоод metadata хаяг руу webhook илгээх хориотой.")
     try:
-        ip_obj = ipaddress.ip_address(host)
-        if ip_obj.is_link_local or ip_obj.is_multicast:
-            raise ValueError("Зөвшөөрөгдөөгүй дотоод IP хаяг байна.")
-    except ValueError as exc:
-        if "Зөвшөөрөгдөөгүй" in str(exc):
-            raise
+        parsed = httpx.URL(clean)
+        host = parsed.host.rstrip(".")
+        if (parsed.scheme != "https" or not host or parsed.userinfo or parsed.fragment
+                or parsed.port == 0 or "\\" in clean or any(c.isspace() for c in clean)
+                or host in ("localhost", "metadata.google.internal", "metadata")
+                or host.endswith((".localhost", ".local", ".internal"))
+                or (outbound_http.parse_ip(host) and not outbound_http.is_public_address(host))):
+            raise ValueError
+    except (httpx.InvalidURL, ValueError):
+        raise ValueError("Нийтийн HTTPS webhook хаяг оруулна уу.") from None
     return clean
+
+
+def _pin_request(request: httpx.Request) -> None:
+    # Preserve Host and TLS identity. Connect only to a checked address.
+    host = request.url.raw_host.decode("ascii")
+    addresses = outbound_http.resolve_host(host, request.url.port or 443)
+    if not addresses or not all(outbound_http.is_public_address(ip) for _, ip in addresses):
+        raise ValueError("Webhook хаягийг шалгана уу.")
+    request.extensions["sni_hostname"] = host
+    request.url = request.url.copy_with(host=addresses[0][1])
+
+
+class WebhookTransport(httpx.HTTPTransport):
+    def handle_request(self, request):
+        _pin_request(request)
+        return super().handle_request(request)
+
+
+class AsyncWebhookTransport(httpx.AsyncHTTPTransport):
+    async def handle_async_request(self, request):
+        await asyncio.to_thread(_pin_request, request)
+        return await super().handle_async_request(request)
+
+
+def delivery_error(response: httpx.Response) -> str:
+    if not 200 <= response.status_code < 300:
+        return f"HTTP {response.status_code}"
+    try:
+        body = response.json()
+    except ValueError:
+        return ""
+    if isinstance(body, dict) and (body.get("ok") is False or body.get("success") is False
+                                   or body.get("error") or body.get("status") in ("error", "failed")):
+        return "Хүлээн авагч хүсэлтийг зөвшөөрсөнгүй."
+    return ""
+
+
+def safe_error(value):
+    text = str(value or "")
+    return text if re.fullmatch(r"HTTP [0-9]{3}", text) else ("Холболтыг шалгана уу." if text else "")
+
+
+def set_delivery_key(headers, branch_id, event, data):
+    reg_id = data.get("registration_id")
+    if reg_id and not data.get("is_test"):
+        identity = json.dumps([str(branch_id), event, str(reg_id)])
+        headers["Idempotency-Key"] = hashlib.sha256(identity.encode()).hexdigest()
+
+
+def persist_knowledge(page_obj, kb):
+    """Never rewrite credentials, recreate deleted tenants or restore stale settings."""
+    raw = page_obj.get("knowledge_json")
+    if raw:
+        try:
+            if not isinstance(json.loads(raw), dict):
+                raise ValueError
+        except (ValueError, TypeError):
+            raise ValueError("Мэдлэгийн сангийн өгөгдөл буруу байна.") from None
+    conn = database.get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE pages SET knowledge_json = ? WHERE page_id = ? AND COALESCE(knowledge_json, '') = ?",
+            (json.dumps(kb, ensure_ascii=False), page_obj["page_id"], raw or ""),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("Салбарын мэдээлэл өөрчлөгдсөн тул дахин ачаална уу.")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _parse_kb(page_obj: Optional[Dict[str, Any]]) -> Dict[str, Any]:
@@ -107,7 +170,7 @@ def get_branch_n8n_config(page_obj: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     secret_enc = str(n8n_cfg.get("webhook_secret_enc") or "").strip()
     secret_plain = decrypt_secret(secret_enc) if secret_enc else ""
     events_raw = n8n_cfg.get("events")
-    if isinstance(events_raw, list) and events_raw:
+    if isinstance(events_raw, list):
         events = [str(e) for e in events_raw if str(e) in SUPPORTED_EVENTS]
     else:
         events = list(SUPPORTED_EVENTS)
@@ -125,14 +188,14 @@ def get_branch_n8n_config(page_obj: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         "webhook_secret": secret_plain,
         "has_secret": bool(secret_plain),
         "webhook_secret_masked": _mask_secret(secret_plain),
-        "events": events or list(SUPPORTED_EVENTS),
+        "events": events,
         "features": features,
         "health": {
             "last_triggered_at": str(n8n_cfg.get("last_triggered_at") or ""),
             "last_event": str(n8n_cfg.get("last_event") or ""),
             "last_status_code": int(n8n_cfg.get("last_status_code") or 0),
             "last_ok": n8n_cfg.get("last_ok"),
-            "last_error": str(n8n_cfg.get("last_error") or ""),
+            "last_error": safe_error(n8n_cfg.get("last_error")),
         },
     }
 
@@ -174,17 +237,16 @@ def save_branch_n8n_config(
         for k, default_val in DEFAULT_FEATURES.items()
     }
 
-    if isinstance(events, list) and events:
-        clean_events = [e for e in events if e in SUPPORTED_EVENTS]
-    else:
-        # Derive active event list cleanly from feature toggles when events not explicitly passed
-        clean_events = [
-            ev for ev in SUPPORTED_EVENTS
-            if merged_features.get(EVENT_TO_FEATURE.get(ev, ""), True)
-        ]
+    if events is not None and any(e not in SUPPORTED_EVENTS for e in events):
+        raise ValueError("Дэмжигдэхгүй үйл явдал байна.")
+    clean_events = list(dict.fromkeys(events)) if events is not None else get_branch_n8n_config(page_obj)["events"]
 
     final_enabled = bool(prev_n8n.get("enabled", bool(clean_url))) if enabled is None else bool(enabled)
 
+    if final_enabled and not clean_url:
+        raise ValueError("n8n идэвхжүүлэхэд webhook URL шаардлагатай.")
+    if clean_url != prev_n8n.get("webhook_url"):
+        prev_n8n = {k: v for k, v in prev_n8n.items() if not k.startswith("last_")}
     integrations["n8n"] = {
         **prev_n8n,
         "enabled": final_enabled,
@@ -196,17 +258,7 @@ def save_branch_n8n_config(
     }
     kb["_integrations"] = integrations
 
-    database.save_page(
-        page_id=str(page_id),
-        name=page_obj.get("name", "Page"),
-        category=page_obj.get("category", "general"),
-        page_access_token=page_obj.get("page_access_token", ""),
-        verify_token=page_obj.get("verify_token") or "",
-        knowledge_json=json.dumps(kb, ensure_ascii=False, indent=2),
-        gemini_api_key=page_obj.get("gemini_api_key", ""),
-        monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
-        is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
-    )
+    persist_knowledge(page_obj, kb)
 
     updated_page = database.get_page(str(page_id))
     return get_branch_n8n_config(updated_page)
@@ -236,17 +288,7 @@ def _record_delivery_status(
         })
         integrations["n8n"] = prev_n8n
         kb["_integrations"] = integrations
-        database.save_page(
-            page_id=str(page_id),
-            name=page_obj.get("name", "Page"),
-            category=page_obj.get("category", "general"),
-            page_access_token=page_obj.get("page_access_token", ""),
-            verify_token=page_obj.get("verify_token") or "",
-            knowledge_json=json.dumps(kb, ensure_ascii=False, indent=2),
-            gemini_api_key=page_obj.get("gemini_api_key", ""),
-            monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
-            is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
-        )
+        persist_knowledge(page_obj, kb)
     except Exception as exc:
         logger.warning("n8n health telemetry update skipped: %s", type(exc).__name__)
 
@@ -289,6 +331,8 @@ async def emit_branch_event(
     if not page_obj:
         return {"delivered": False, "skipped": True, "reason": "branch_not_found"}
 
+    if str(page_obj["page_id"]) != str(branch_id) or not page_obj.get("is_active", True):
+        return {"delivered": False, "skipped": True, "reason": "branch_unavailable"}
     cfg = get_branch_n8n_config(page_obj)
     target_url = (force_url if force_url is not None else cfg["webhook_url"]).strip()
     if not target_url:
@@ -324,14 +368,15 @@ async def emit_branch_event(
         "X-Gerege-Branch-Id": str(branch_id),
         "X-Gerege-Timestamp": payload["timestamp"],
     }
+    set_delivery_key(headers, branch_id, event, data)
     if secret:
         headers["X-Gerege-Signature"] = sign_payload(raw_body, secret)
 
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        async with httpx.AsyncClient(timeout=8.0, transport=AsyncWebhookTransport(), trust_env=False) as client:
             res = await client.post(target_url, content=raw_body, headers=headers)
-        ok = 200 <= res.status_code < 300
-        err_msg = "" if ok else f"HTTP {res.status_code}: {(res.text or '')[:140]}"
+        err_msg = delivery_error(res)
+        ok = not err_msg
         _record_delivery_status(str(branch_id), event, ok, res.status_code, err_msg)
         if not ok:
             logger.warning("n8n webhook %s for branch %s returned HTTP %s", event, branch_id, res.status_code)
@@ -339,12 +384,12 @@ async def emit_branch_event(
             "delivered": ok,
             "skipped": False,
             "status_code": res.status_code,
-            "response_excerpt": (res.text or "")[:240],
+            "error": err_msg,
             "payload": payload,
             "signed": bool(secret),
         }
     except Exception as exc:
-        err_msg = f"{type(exc).__name__}: {str(exc)[:180]}"
+        err_msg = "Webhook илгээж чадсангүй. Холболтыг шалгана уу."
         _record_delivery_status(str(branch_id), event, False, 0, err_msg)
         logger.warning("n8n webhook %s for branch %s failed: %s", event, branch_id, type(exc).__name__)
         return {
@@ -362,6 +407,8 @@ def emit_branch_event_sync(branch_id: str, event: str, data: Dict[str, Any]) -> 
     page_obj = database.get_page(str(branch_id))
     if not page_obj:
         return {"delivered": False, "skipped": True, "reason": "branch_not_found"}
+    if str(page_obj["page_id"]) != str(branch_id) or not page_obj.get("is_active", True):
+        return {"delivered": False, "skipped": True, "reason": "branch_unavailable"}
     cfg = get_branch_n8n_config(page_obj)
     target_url = cfg["webhook_url"]
     feat_key = EVENT_TO_FEATURE.get(event)
@@ -392,14 +439,16 @@ def emit_branch_event_sync(branch_id: str, event: str, data: Dict[str, Any]) -> 
         "X-Gerege-Branch-Id": str(branch_id),
         "X-Gerege-Timestamp": payload["timestamp"],
     }
+    set_delivery_key(headers, branch_id, event, data)
     if secret:
         headers["X-Gerege-Signature"] = sign_payload(raw_body, secret)
 
     try:
-        with httpx.Client(timeout=6.0) as client:
+        with httpx.Client(timeout=6.0, transport=WebhookTransport(), trust_env=False) as client:
             res = client.post(target_url, content=raw_body, headers=headers)
-        ok = 200 <= res.status_code < 300
-        _record_delivery_status(str(branch_id), event, ok, res.status_code, "" if ok else f"HTTP {res.status_code}")
+        err_msg = delivery_error(res)
+        ok = not err_msg
+        _record_delivery_status(str(branch_id), event, ok, res.status_code, err_msg)
         return {"delivered": ok, "status_code": res.status_code}
     except Exception as exc:
         _record_delivery_status(str(branch_id), event, False, 0, type(exc).__name__)

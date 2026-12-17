@@ -149,6 +149,7 @@ def chat_env(monkeypatch):
     monkeypatch.setattr(database, "log_message", _record("log_message"))
     monkeypatch.setattr(database, "is_session_human_takeover", lambda *a, **k: False)
     monkeypatch.setattr(database, "get_user_memory", lambda *a, **k: None)
+    monkeypatch.setattr(database, "reserve_page_tokens", lambda *a: True)
     monkeypatch.setattr(database, "increment_page_tokens", _record("increment_page_tokens"))
     monkeypatch.setattr(database, "save_registration", lambda **k: 1)
     monkeypatch.setattr(database, "upsert_user_memory", _record("upsert_user_memory"))

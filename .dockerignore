@@ -11,3 +11,4 @@ __pycache__/
 scratch/
 .vscode/
 .idea/
+.pytest_cache/

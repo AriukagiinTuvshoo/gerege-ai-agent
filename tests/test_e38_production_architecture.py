@@ -478,7 +478,7 @@ class TestProductionConfigFailsClosed:
         silently inherited it and the account-key case booted. Asserting about a fail-closed
         guard using an environment that already satisfies the guard proves nothing.
         """
-        keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "VIRTUAL_ENV", "SYSTEMROOT")
+        keep = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "VIRTUAL_ENV", "SYSTEMROOT", "TEMP", "TMP", "PYTHONUTF8")
         base = {k: v for k, v in os.environ.items() if k in keep}
         base.update(env)
         base["DB_PATH"] = str(tmp_path / "p38_fc.db")

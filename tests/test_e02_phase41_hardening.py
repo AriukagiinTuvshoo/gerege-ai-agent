@@ -237,8 +237,6 @@ def test_108_database_does_not_allow_duplicate_usernames(app, monkeypatch):
     # Fabricate the duplicate to prove the read path stays safe on *legacy* data — a
     # database that predates the Phase 8 unique index. `legacy_duplicates_allowed()` removes
     # the index for exactly this block and restores it afterwards, asserting that it did.
-    from _username_uniqueness_support import legacy_duplicates_allowed
-
     from _username_uniqueness_support import (
         clear_legacy_duplicates,
         legacy_duplicates_allowed,

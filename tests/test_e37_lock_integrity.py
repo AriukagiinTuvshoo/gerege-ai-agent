@@ -42,7 +42,7 @@ def _blocks() -> dict:
 class TestLockShape:
     def test_every_pin_is_exact_and_carries_a_hash(self):
         blocks = _blocks()
-        assert len(blocks) == 46, f"expected 46 production packages, found {len(blocks)}"
+        assert len(blocks) == 47, f"expected 47 production packages, found {len(blocks)}"
         unhashed = [name for name, (_, hashes) in blocks.items() if not hashes]
         assert not unhashed, (
             f"{unhashed} are pinned without a hash; --require-hashes would refuse them"

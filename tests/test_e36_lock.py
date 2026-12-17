@@ -48,7 +48,7 @@ class TestLockfile:
         """
         entries = re.findall(r"^([a-zA-Z0-9_.\-]+)==([^\s\\]+)", lock_text, re.MULTILINE)
         assert entries, "no pins found in the lock"
-        assert len(entries) == 46, f"expected 46 production pins, found {len(entries)}"
+        assert len(entries) == 47, f"expected 47 production pins, found {len(entries)}"
         assert "NO HASH CAPTURED" not in lock_text, "remove stale hash markers"
         # Phase 37 resolved this: hashes were regenerated for the image's interpreter
         # (cp312) across a manylinux platform matrix, so the lock is now genuinely

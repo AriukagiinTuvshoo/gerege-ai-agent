@@ -147,7 +147,7 @@
         <button onclick="simulatePayment()" id="btn-simulate" class="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-500/20 to-teal-500/20 hover:from-emerald-500/30 hover:to-teal-500/30 text-emerald-300 border border-emerald-500/30 active:scale-[0.99] transition flex items-center justify-center gap-2">
           <span>⚡ Төлбөр шалгах (Demo Simulate)</span>
         </button>
-        <p class="text-[10px] text-slate-400 mt-1">Туршилт: Банкны шилжүүлэг амжилттай болсныг 1 секундэд автоматаар баталгаажуулж үзэх</p>
+        <p class="text-[10px] text-slate-400 mt-1">Зөвхөн туршилтын төлөв бүртгэнэ. Бодит гүйлгээ, и-баримт үүсэхгүй.</p>
       </div>
       {% endif %}
 
@@ -162,7 +162,7 @@
           ✓
         </div>
         <h2 class="text-xl font-extrabold text-white">Төлбөр Баталгаажлаа! 🎉</h2>
-        <p class="text-xs text-slate-300 mt-1">Хүний оролцоогүй 1 секундэд амжилттай баталгаажлаа.</p>
+        <p class="text-xs text-slate-300 mt-1">Төлбөрийг хүлээн авлаа.</p>
       </div>
 
       <!-- E-Barimt Digital Receipt Card -->
@@ -170,9 +170,9 @@
         <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-3">
           <div class="flex items-center gap-2">
             <span class="text-base font-extrabold text-red-500">И-БАРИМТ</span>
-            <span class="text-[10px] px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-bold">POSAPI 3.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 font-bold" id="receipt-status">Баталгаажаагүй</span>
           </div>
-          <span class="text-[11px] text-slate-400 mono" id="receipt-date">2026-11-11</span>
+          <span class="text-[11px] text-slate-400 mono" id="receipt-date">—</span>
         </div>
 
         <div class="space-y-2 text-xs">
@@ -190,18 +190,18 @@
           </div>
           <div class="flex justify-between py-1 border-b border-slate-800/60">
             <span class="text-slate-400">НӨАТ (10%):</span>
-            <span class="text-slate-300 mono" id="receipt-vat">0 ₮</span>
+            <span class="text-slate-300 mono" id="receipt-vat">—</span>
           </div>
 
           <!-- Highlighted Lottery Box -->
           <div class="mt-3 p-3 bg-gradient-to-r from-red-950/40 via-slate-900 to-red-950/40 rounded-xl border border-red-500/30 text-center">
             <span class="text-[10px] text-red-400 font-bold tracking-wider uppercase block mb-1">Таны Сугалааны Дугаар</span>
-            <span class="text-2xl font-black text-white tracking-widest mono select-all" id="receipt-lottery">АБ00000000</span>
+            <span class="text-2xl font-black text-white tracking-widest mono select-all" id="receipt-lottery">—</span>
           </div>
 
           <!-- Fiscal Code -->
           <div class="pt-2 text-center">
-            <span class="text-[10px] text-slate-500 block mb-0.5">ДДТД (33 оронтой бүртгэлийн код):</span>
+            <span class="text-[10px] text-slate-500 block mb-0.5">И-баримтын QR мэдээлэл</span>
             <span class="text-[10px] text-slate-400 mono break-all select-all font-medium" id="receipt-qr-data">---------------------------------</span>
           </div>
         </div>
@@ -275,12 +275,13 @@
       const inv = data.invoice || {};
       const eb = data.ebarimt || {};
 
-      document.getElementById('receipt-lottery').textContent = eb.lottery || inv.ebarimt_lottery || 'АБ12345678';
-      document.getElementById('receipt-qr-data').textContent = eb.qr_data || inv.ebarimt_qr || '000000000000000000000000000000000';
+      document.getElementById('receipt-lottery').textContent = eb.lottery || inv.ebarimt_lottery || '—';
+      document.getElementById('receipt-qr-data').textContent = eb.qr_data || inv.ebarimt_qr || '—';
+      document.getElementById('receipt-status').textContent = (eb.qr_data || inv.ebarimt_qr) ? 'Олгосон' : 'Баталгаажаагүй';
       if (inv.paid_at) {
         document.getElementById('receipt-date').textContent = inv.paid_at;
       }
-      if (eb.vat) {
+      if (eb.qr_data && eb.vat) {
         document.getElementById('receipt-vat').textContent = (eb.vat).toLocaleString() + ' ₮';
       }
 

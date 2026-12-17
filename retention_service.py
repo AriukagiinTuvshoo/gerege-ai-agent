@@ -7,8 +7,9 @@ import httpx
 from dotenv import load_dotenv
 
 import database
+from core.channel_settings import channel_env
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 logger = logging.getLogger("retention_service")
 
 # -------------------------------------------------------------
@@ -23,6 +24,8 @@ async def dispatch_channel_message(
 ) -> bool:
     """Сувгийн онцлогоос хамааран харилцагч руу мессеж илгээх"""
     page = database.get_page(page_id) or {}
+    if not page or page.get("is_active") in (0, False):
+        return False
     
     # 1. Вэб эсвэл симулятор
     if channel == "web" or sender_id.startswith("sim_") or sender_id.startswith("web_"):
@@ -38,7 +41,7 @@ async def dispatch_channel_message(
     # 2. Telegram
     if channel == "telegram" or sender_id.startswith("tg_"):
         raw_chat_id = sender_id.replace("tg_", "")
-        bot_token = page.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+        bot_token = page.get("telegram_bot_token") or channel_env(page_id, "TELEGRAM_BOT_TOKEN")
         if not bot_token:
             return False
         url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
@@ -51,20 +54,20 @@ async def dispatch_channel_message(
             if res.status_code == 200:
                 database.save_chat_message(page_id, sender_id, "telegram", "bot", message_text)
                 return True
-            logger.warning(f"Telegram dispatch non-200 [{res.status_code}] to {sender_id}: {getattr(res, 'text', '')}")
+            logger.warning(f"Telegram dispatch non-200 [{res.status_code}] to {sender_id}")
             return False
         except Exception as e:
-            logger.error(f"Telegram dispatch error to {sender_id}: {e}")
+            logger.error(f"Telegram dispatch error to {sender_id}: {type(e).__name__}")
             return False
 
     # 3. Facebook Messenger / Instagram Direct
     if channel in ["facebook", "meta", "instagram", "facebook/instagram", "manychat/instagram"] or sender_id.startswith("meta_"):
         raw_meta_id = sender_id.replace("meta_", "")
-        token = page.get("page_access_token") or os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
+        token = page.get("page_access_token") or channel_env(page_id, "META_PAGE_ACCESS_TOKEN")
         if not token:
             return False
         graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
-        url = f"https://graph.facebook.com/{graph_ver}/me/messages?access_token={token}"
+        url = f"https://graph.facebook.com/{graph_ver}/me/messages"
         payload = {
             "recipient": {"id": raw_meta_id},
             "messaging_type": "RESPONSE",
@@ -72,18 +75,18 @@ async def dispatch_channel_message(
         }
         try:
             if http_client is not None:
-                res = await http_client.post(url, json=payload, timeout=10.0)
+                res = await http_client.post(url, headers={"Authorization": f"Bearer {token}"}, json=payload, timeout=10.0)
             else:
                 async with httpx.AsyncClient() as client:
-                    res = await client.post(url, json=payload, timeout=10.0)
+                    res = await client.post(url, headers={"Authorization": f"Bearer {token}"}, json=payload, timeout=10.0)
             if res.status_code == 200:
                 database.save_chat_message(page_id, sender_id, channel, "bot", message_text)
                 return True
             else:
-                logger.warning(f"Meta dispatch non-200 [{res.status_code}] to {sender_id}: {res.text}")
+                logger.warning(f"Meta dispatch non-200 [{res.status_code}] to {sender_id}")
                 return False
         except Exception as e:
-            logger.error(f"Meta dispatch error to {sender_id}: {e}")
+            logger.error(f"Meta dispatch error to {sender_id}: {type(e).__name__}")
             return False
 
     # Default fallback: save to DB

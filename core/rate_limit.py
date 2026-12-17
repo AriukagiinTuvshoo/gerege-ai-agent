@@ -389,13 +389,6 @@ class _RedisStore:
 
     backend_name = "redis"
 
-    def __init__(self, url: str, clock: Callable[[], float]):
-        import redis  # imported lazily: optional at runtime
-
-        self._clock = clock
-        self._client = redis.from_url(url, decode_responses=True, socket_timeout=3.0)
-        self._client.ping()
-
     #: Increment and set the expiry in ONE round-trip.
     #:
     #: Phase 4.1, finding B. The Phase 4 version issued `INCR` and then, only when the result

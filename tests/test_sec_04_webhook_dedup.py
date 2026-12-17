@@ -102,11 +102,11 @@ def test_dedup_uses_the_shared_database(app_db):
     try:
         rows = conn.execute(
             "SELECT idempotency_key FROM notification_locks WHERE idempotency_key = ?",
-            ("meta_mid:MID-SHARED",),
+            ("meta_mid:PAGE1:MID-SHARED",),
         ).fetchall()
     finally:
         conn.close()
-    assert rows == [("meta_mid:MID-SHARED",)]
+    assert rows == [("meta_mid:PAGE1:MID-SHARED",)]
 
 
 def test_duplicate_delivery_is_ignored_in_the_same_process(app_db):
@@ -120,7 +120,7 @@ def test_duplicate_delivery_is_ignored_in_the_same_process(app_db):
     try:
         count = conn.execute(
             "SELECT COUNT(*) FROM notification_locks WHERE idempotency_key = ?",
-            ("meta_mid:MID-SAME-PROC",),
+            ("meta_mid:PAGE1:MID-SAME-PROC",),
         ).fetchone()[0]
     finally:
         conn.close()
@@ -170,7 +170,7 @@ def test_duplicate_delivery_is_ignored_across_processes(app_db):
     try:
         count = conn.execute(
             "SELECT COUNT(*) FROM notification_locks WHERE idempotency_key = ?",
-            ("meta_mid:MID-CROSS-PROC",),
+            ("meta_mid:PAGE1:MID-CROSS-PROC",),
         ).fetchone()[0]
     finally:
         conn.close()
@@ -213,3 +213,15 @@ def test_expired_lock_allows_replay(app_db):
     assert database.claim_notification_lock("meta_mid:OLD", ttl_seconds=60) is True, (
         "an expired lock must be reclaimable"
     )
+
+
+def test_same_meta_id_on_different_pages_is_processed_once_per_page(app_db):
+    database.save_page(page_id="1450070161532129", name="Аясгалант бэлэг")
+    client = _client()
+    for pid in ("PAGE1", "1450070161532129", "PAGE1"):
+        body = _webhook_body("MID-COMMON", page_id=pid)
+        result = client.post("/webhook", content=body, headers={"X-Hub-Signature-256": _sign(body)})
+        assert result.status_code == 200
+    with sqlite3.connect(app_db) as conn:
+        rows = conn.execute("SELECT idempotency_key FROM notification_locks WHERE channel='meta_webhook'").fetchall()
+    assert sorted(rows) == [("meta_mid:1450070161532129:MID-COMMON",), ("meta_mid:PAGE1:MID-COMMON",)]

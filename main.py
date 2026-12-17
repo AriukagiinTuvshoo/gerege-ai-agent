@@ -1,3 +1,5 @@
+import re
+import jinja2
 import os
 import io
 import json
@@ -22,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 import httpx
 
 import database
+from core.channel_settings import channel_env
 import agent
 import knowledge_base
 import sheets_service
@@ -40,7 +43,7 @@ from routers import system_router, automation_router, office_router, copilot_rou
 import n8n_bridge
 import sheets_sync
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 
 # Өгөгдлийн санг эхлүүлэх
 database.init_db()
@@ -83,7 +86,7 @@ async def executive_scheduler_loop():
             await appointment_service.check_and_dispatch_appointment_reminders()
 
         except Exception as e:
-            logger.error(f"Executive & Retention scheduler error: {e}")
+            logger.error(f"Executive & Retention scheduler error: {type(e).__name__}")
         await asyncio.sleep(45)
 
 #: Phase 49 (F-48A-3). What THIS process actually did with its inline scheduler, recorded
@@ -120,7 +123,7 @@ async def lifespan(app: FastAPI):
     except RuntimeError:
         raise
     except Exception as exc:  # never let the guard itself block startup
-        logger.warning(f"connection budget check skipped: {exc}")
+        logger.warning(f"connection budget check skipped: {type(exc).__name__}")
 
     # Phase 45 (F-44-F): every required production secret, checked the way the account key
     # already was. Phase 44 found this rule existed for ONE credential and was documentation
@@ -156,7 +159,7 @@ async def lifespan(app: FastAPI):
         from core.db_engine import dispose_shared_engine
         dispose_shared_engine()
     except Exception as e:
-        logger.warning(f"Database engine dispose warning: {e}")
+        logger.warning(f"Database engine dispose warning: {type(e).__name__}")
 
 app = FastAPI(
     title="Omnichannel AI Chatbot Agent & Multi-Tenant CRM Platform",
@@ -191,7 +194,7 @@ async def telemetry_and_error_tracking_middleware(request: Request, call_next):
         return resp
     except Exception as exc:
         dur = (time.perf_counter() - t0) * 1000.0
-        telemetry.record_request(request.url.path, request.method, 500, dur, error_detail=str(exc), request_id=req_id)
+        telemetry.record_request(request.url.path, request.method, 500, dur, error_detail=type(exc).__name__, request_id=req_id)
         # Phase 55 (F-55-3). This branch recorded `str(exc)` into telemetry and returned a
         # generic 500, and logged nothing: across the 500s measured on a running instance the
         # backend log held ZERO tracebacks, so neither an operator nor this agent could tell
@@ -283,7 +286,7 @@ async def _dispatch_webhook_task(background_tasks: BackgroundTasks, fn, *args):
 def _safe_webhook_audit(action: str, details: Dict[str, Any], page_id: Optional[str] = None) -> None:
     """Persist lightweight, secret-free Meta webhook diagnostics to audit_logs across serverless cold starts."""
     try:
-        database.log_audit(
+        database.record_audit_log(
             page_id=page_id,
             actor_role="system",
             actor_id="meta_webhook",
@@ -315,9 +318,9 @@ async def send_meta_message(
             {"token_exists": bool(token), "text_len": len(text or "")},
             page_id=page_id,
         )
-        return
+        return False
     graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
-    url = f"https://graph.facebook.com/{graph_ver}/me/messages?access_token={token}"
+    url = f"https://graph.facebook.com/{graph_ver}/me/messages"
     payload = {
         "recipient": {"id": recipient_id},
         "messaging_type": "RESPONSE",
@@ -325,18 +328,18 @@ async def send_meta_message(
     }
     try:
         async with httpx.AsyncClient() as client:
-            res = await client.post(url, json=payload, timeout=10.0)
+            res = await client.post(url, headers={"Authorization": f"Bearer {token}"}, json=payload, timeout=10.0)
             if res.status_code != 200:
-                logger.error(f"Meta Graph API error [{res.status_code}]: {res.text}")
+                logger.error(f"Meta Graph API error [{res.status_code}]")
                 err_info: Dict[str, Any] = {"status_code": res.status_code, "ok": False, "graph_ver": graph_ver}
                 try:
                     err_obj = (res.json() or {}).get("error") or {}
                     err_info["error_code"] = err_obj.get("code")
                     err_info["error_subcode"] = err_obj.get("error_subcode")
                     err_info["error_type"] = err_obj.get("type")
-                    err_info["error_message"] = str(err_obj.get("message") or "")[:240]
+
                 except Exception:
-                    err_info["error_message"] = (res.text or "")[:240]
+                    err_info["error_type"] = "invalid_response"
                 _safe_webhook_audit("meta_send_result", err_info, page_id=page_id)
             else:
                 logger.info(f"Meta Graph API status: {res.status_code} (Sent to {recipient_id})")
@@ -345,8 +348,9 @@ async def send_meta_message(
                     {"status_code": 200, "ok": True, "graph_ver": graph_ver, "text_len": len(text)},
                     page_id=page_id,
                 )
+            return res.status_code == 200
     except Exception as e:
-        logger.error(f"Meta илгээх алдаа: {e}")
+        logger.error(f"Meta илгээх алдаа: {type(e).__name__}")
         _safe_webhook_audit(
             "meta_send_result",
             {"status_code": 0, "ok": False, "error_type": type(e).__name__},
@@ -356,9 +360,9 @@ async def send_meta_message(
 async def send_telegram_message(chat_id: Any, text: str, page_id: Optional[str] = None):
     """Telegram хэрэглэгч рүү хариу илгээх (Markdown дэмжлэгтэй)"""
     page = database.get_page(page_id) if page_id else {}
-    bot_token = (page.get("telegram_bot_token") if page else None) or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    bot_token = (page.get("telegram_bot_token") if page else None) or channel_env(page_id, "TELEGRAM_BOT_TOKEN")
     if not bot_token or not text:
-        return
+        return False
     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     payload = {"chat_id": chat_id, "text": text, "parse_mode": "Markdown"}
     try:
@@ -366,14 +370,20 @@ async def send_telegram_message(chat_id: Any, text: str, page_id: Optional[str] 
             res = await client.post(url, json=payload, timeout=10.0)
             if res.status_code != 200:
                 payload.pop("parse_mode", None)
-                await client.post(url, json=payload, timeout=10.0)
+                res = await client.post(url, json=payload, timeout=10.0)
             logger.info(f"Telegram status: {res.status_code}")
+            return res.status_code == 200
     except Exception as e:
-        logger.error(f"Telegram илгээх алдаа: {e}")
+        logger.error(f"Telegram илгээх алдаа: {type(e).__name__}")
 
 async def notify_manager_telegram(lead_info: Dict[str, Any], page_id: Optional[str] = None):
     """Шинэ бүртгэл үүсмэгц тухайн салбарын n8n Bridge болон Менежерийн Telegram руу мэдэгдэл өгөх"""
     target_pid = page_id or lead_info.get("page_id")
+    page = database.get_page(target_pid) if target_pid else None
+    if not page or page.get("is_active") in (0, False):
+        return
+    if lead_info.get("page_id") and str(lead_info["page_id"]) != str(target_pid):
+        return
     if target_pid:
         try:
             evt_name, evt_data = n8n_bridge.build_registration_event_data(
@@ -390,9 +400,8 @@ async def notify_manager_telegram(lead_info: Dict[str, Any], page_id: Optional[s
             )
         except Exception as exc:
             logger.warning("google_sheets sync skipped: %s", type(exc).__name__)
-    page = database.get_page(target_pid) if target_pid else None
-    manager_id = ((page.get("telegram_manager_chat_id") if page else None) or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "")).strip()
-    bot_token = ((page.get("telegram_bot_token") if page else None) or os.getenv("TELEGRAM_BOT_TOKEN", "")).strip()
+    manager_id = ((page.get("telegram_manager_chat_id") if page else None) or channel_env(target_pid, "TELEGRAM_MANAGER_CHAT_ID")).strip()
+    bot_token = ((page.get("telegram_bot_token") if page else None) or channel_env(target_pid, "TELEGRAM_BOT_TOKEN")).strip()
     if not manager_id or not bot_token:
         return
 
@@ -687,9 +696,9 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                             page_id=target_page_id,
                             name=os.getenv("META_PAGE_NAME", "Gerege AI"),
                             category="general",
-                            page_access_token=os.getenv("META_PAGE_ACCESS_TOKEN", ""),
+                            page_access_token=channel_env(target_page_id, "META_PAGE_ACCESS_TOKEN"),
                             verify_token="",
-                            knowledge_json=json.dumps(knowledge_base.load_knowledge(), ensure_ascii=False),
+                            knowledge_json="{}",
                             gemini_api_key="",
                             monthly_token_limit=100000,
                             is_active=1,
@@ -720,7 +729,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 # Strict branch token isolation: use ONLY this branch's token (env fallback only if META_PAGE_ID matches)
                 page_token = (page_obj.get("page_access_token") or "").strip()
                 if not page_token and configured_meta_page_id and target_page_id == configured_meta_page_id:
-                    page_token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
+                    page_token = channel_env(target_page_id, "META_PAGE_ACCESS_TOKEN")
 
                 # Meta webhook retry deduplication by `mid` (SEC-04).
                 #
@@ -736,10 +745,10 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 # so the window is set well beyond that.
                 mid = (message or {}).get("mid")
                 if mid:
-                    dedup_key = f"meta_mid:{mid}"
+                    dedup_key = f"meta_mid:{target_page_id}:{mid}"
                     try:
                         if not database.claim_notification_lock(
-                            dedup_key, channel="meta_webhook", ttl_seconds=_WEBHOOK_DEDUP_TTL_SECONDS
+                            dedup_key, page_id=target_page_id, channel="meta_webhook", ttl_seconds=_WEBHOOK_DEDUP_TTL_SECONDS
                         ):
                             logger.info(f"Duplicate Meta webhook delivery ignored (mid={mid})")
                             continue
@@ -830,7 +839,7 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
 
         return Response(content="EVENT_RECEIVED", status_code=200)
     except Exception as e:
-        logger.error(f"Meta webhook алдаа: {e}")
+        logger.error(f"Meta webhook алдаа: {type(e).__name__}")
         return Response(content="Error", status_code=500)
 
 
@@ -879,7 +888,7 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
         return None
 
     if not database.claim_notification_lock(
-        f"comment_reply:{comment_id}",
+        f"comment_reply:{target_page_id}:{comment_id}",
         page_id=target_page_id,
         channel="meta_comment",
         ttl_seconds=86400,
@@ -892,46 +901,53 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
     if not matched:
         return None
 
-    token = page_token or os.getenv("META_PAGE_ACCESS_TOKEN", "")
-    if token:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            public_reply = (matched.get("public_reply_text") or "").strip()
-            if public_reply:
-                try:
-                    await client.post(
-                        f"https://graph.facebook.com/v19.0/{comment_id}/{reply_edge}",
-                        params={"access_token": token},
-                        json={"message": public_reply},
-                    )
-                except Exception as exc:
-                    logger.warning(f"Public comment reply failed for {comment_id}: {exc}")
-
-            cta_url = (matched.get("cta_url") or "").strip()
-            cta_text = (matched.get("cta_button_text") or "").strip()
-            dm_text = (matched.get("dm_message_text") or "").strip()
-            if cta_url and cta_text:
-                dm_payload = {
-                    "attachment": {
-                        "type": "template",
-                        "payload": {
-                            "template_type": "button",
-                            "text": dm_text,
-                            "buttons": [{"type": "web_url", "url": cta_url, "title": cta_text[:20]}],
-                        },
-                    }
-                }
-            else:
-                dm_payload = {"text": dm_text}
-
+    token = page_token or channel_env(target_page_id, "META_PAGE_ACCESS_TOKEN")
+    if not token:
+        return None
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        public_reply = (matched.get("public_reply_text") or "").strip()
+        if public_reply:
             try:
-                await client.post(
-                    "https://graph.facebook.com/v19.0/me/messages",
-                    params={"access_token": token},
-                    json={"recipient": {"comment_id": comment_id}, "message": dm_payload},
+                public_result = await client.post(
+                    f"https://graph.facebook.com/v19.0/{comment_id}/{reply_edge}",
+                    headers={"Authorization": f"Bearer {token}"},
+                    json={"message": public_reply},
                 )
+                if public_result.status_code != 200:
+                    _safe_webhook_audit("meta_comment_failed", {"status_code": public_result.status_code}, page_id=target_page_id)
             except Exception as exc:
-                logger.warning(f"Private DM reply failed for {comment_id}: {exc}")
+                logger.warning(f"Public comment reply failed for {comment_id}: {type(exc).__name__}")
 
+        cta_url = (matched.get("cta_url") or "").strip()
+        cta_text = (matched.get("cta_button_text") or "").strip()
+        dm_text = (matched.get("dm_message_text") or "").strip()
+        if cta_url and cta_text:
+            dm_payload = {
+                "attachment": {
+                    "type": "template",
+                    "payload": {
+                        "template_type": "button",
+                        "text": dm_text,
+                        "buttons": [{"type": "web_url", "url": cta_url, "title": cta_text[:20]}],
+                    },
+                }
+            }
+        else:
+            dm_payload = {"text": dm_text}
+
+        try:
+            dm_result = await client.post(
+                "https://graph.facebook.com/v19.0/me/messages",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"recipient": {"comment_id": comment_id}, "message": dm_payload},
+            )
+            if dm_result.status_code != 200:
+                _safe_webhook_audit("meta_dm_failed", {"status_code": dm_result.status_code}, page_id=target_page_id)
+                return None
+        except Exception as exc:
+            logger.warning(f"Private DM reply failed for {comment_id}: {type(exc).__name__}")
+
+            return None
     database.increment_comment_automation_trigger(matched["id"])
     database.log_message(
         sender_id=f"meta_comment_{from_id or comment_id}",
@@ -975,8 +991,17 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
             return Response(content="Forbidden", status_code=403)
 
         target_page_id = str(path_page_id or database.DEFAULT_PAGE_ID)
+        page_data = database.get_page(target_page_id)
+        if not page_data or page_data.get("is_active") in (0, False):
+            return Response(status_code=404)
         data = await request.json()
         message = data.get("message", {})
+        update_id = data.get("update_id")
+        if message and isinstance(update_id, int) and not database.claim_notification_lock(
+            f"telegram:{target_page_id}:{update_id}", page_id=target_page_id,
+            channel="telegram", ttl_seconds=_WEBHOOK_DEDUP_TTL_SECONDS,
+        ):
+            return {"status": "duplicate"}
         chat_id = message.get("chat", {}).get("id")
         user_text = message.get("text", "")
         voice_data = message.get("voice") or message.get("audio")
@@ -985,7 +1010,7 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
         if voice_data and chat_id:
             file_id = voice_data.get("file_id")
             page_data = database.get_page(target_page_id) or {}
-            bot_token = page_data.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+            bot_token = page_data.get("telegram_bot_token") or channel_env(target_page_id, "TELEGRAM_BOT_TOKEN")
             if bot_token and file_id:
                 try:
                     async with httpx.AsyncClient() as client:
@@ -997,7 +1022,7 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
                                 if dl_res.status_code == 200:
                                     voice_bytes = dl_res.content
                 except Exception as ve:
-                    logger.error(f"Telegram voice download error: {ve}")
+                    logger.error(f"Telegram voice download error: {type(ve).__name__}")
         
         if chat_id and (user_text or voice_bytes):
             # 1. Эхлээд эзний интерактив комманд мөн эсэхийг шалгах (/start, /today, /report, /qpay, /cargo, /help)
@@ -1029,8 +1054,8 @@ async def telegram_webhook_events(request: Request, background_tasks: Background
                 
         return {"status": "ok"}
     except Exception as e:
-        logger.error(f"Telegram webhook алдаа: {e}")
-        return {"status": "error", "message": str(e)}
+        logger.error(f"Telegram webhook алдаа: {type(e).__name__}")
+        return JSONResponse({"status": "error", "message": "Telegram хүсэлтийг боловсруулж чадсангүй."}, status_code=500)
 
 # -------------------------------------------------------------
 # 6. ВЭБСАЙТ ВИДЖЕТ & ЧАТ СИМУЛЯТОР
@@ -1105,11 +1130,11 @@ async def web_chat_endpoint(payload: Dict[str, Any], request: Request, backgroun
         agent.process_message,
         text=message,
         sender_id=sender_id,
-        channel="web",
+        channel="preview" if user and sender_id.startswith("sim_") else "web",
         page_id=page_id
     )
     if result.get("registered") and result.get("reg_info"):
-        background_tasks.add_task(notify_manager_telegram, result["reg_info"], page_id)
+        await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], page_id)
 
     resp = JSONResponse(result)
     if new_web_cookie:
@@ -1198,7 +1223,7 @@ async def upload_receipt_endpoint(
     else:
         target_page_id = page_id or database.DEFAULT_PAGE_ID
 
-    image_bytes = await file.read()
+    image_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(image_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Файлын хэмжээ 10MB-аас хэтэрсэн байна!")
     # Magic-byte image MIME validation (P0-6)
@@ -1216,11 +1241,11 @@ async def upload_receipt_endpoint(
         text=text or "",
         image_bytes=image_bytes,
         sender_id=effective_sender_id,
-        channel="web_simulator",
+        channel="preview" if user and effective_sender_id.startswith("sim_") else "web_simulator",
         page_id=target_page_id
     )
     if result.get("registered") and result.get("reg_info"):
-        background_tasks.add_task(notify_manager_telegram, result["reg_info"], target_page_id)
+        await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], target_page_id)
     resp = JSONResponse(result)
     if new_web_cookie:
         resp.set_cookie("gerege_web_sid", new_web_cookie, httponly=True, samesite="lax", max_age=86400 * 30)
@@ -1240,7 +1265,9 @@ async def get_pages(request: Request):
     """
     user = await core_security.require_permission(request, "pages:read")
     if not core_security.is_admin_role(user.get("role")):
-        p = database.get_page(user["page_id"], mask_secrets=True, include_magic_token=True)
+        p = database.get_page(user["page_id"], mask_secrets=True)
+        if p:
+            p.pop("verify_token", None)
         return JSONResponse({"total": 1 if p else 0, "data": [p] if p else []})
 
     pages = database.get_all_pages(mask_secrets=True, include_magic_token=True)
@@ -1259,7 +1286,11 @@ async def get_page_detail(request: Request, page_id: Optional[str] = None):
         require_auth=True,
         permission="pages:read",
     )
-    p = database.get_page(target_id, mask_secrets=True, include_magic_token=True)
+    user = await core_security.require_permission(request, "pages:read")
+    admin = core_security.is_admin_role(user.get("role"))
+    p = database.get_page(target_id, mask_secrets=True, include_magic_token=admin)
+    if p and not admin:
+        p.pop("verify_token", None)
     if not p:
         return JSONResponse({"error": "Page not found"}, status_code=404)
     return JSONResponse(p)
@@ -1369,18 +1400,19 @@ async def create_or_update_page(payload: Dict[str, Any], request: Request):
                     page_name=name,
                     api_key=gemini_key,
                 )
-                k_json = {
-                    **k_json,
-                    "category": extracted.get("category") or category,
-                    "company": {**(k_json.get("company") or {}), **(extracted.get("company") or {})},
-                    "services": extracted.get("services") or k_json.get("services") or [],
-                    "faqs": extracted.get("faqs") or k_json.get("faqs") or [],
-                }
+                k_json = onboarding_service.merge_catalog(k_json, extracted)
                 if extracted.get("category"):
                     category = str(extracted["category"])
             except Exception as exc:
                 logger.warning("Auto-train during page creation skipped (%s); keeping base KB", type(exc).__name__)
         k_json = json.dumps(k_json, ensure_ascii=False)
+    if payload.get("knowledge_json") is not None:
+        try:
+            if not isinstance(json.loads(k_json), dict):
+                raise ValueError
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="Мэдлэгийн сан JSON объект байх ёстой.")
+        k_json = _merge_private_settings(k_json, existing)
 
     try:
         database.save_page(
@@ -1895,6 +1927,18 @@ async def manager_send_message(sender_id: str, payload: Dict[str, str], request:
     if not text:
         return JSONResponse({"error": "Empty message"}, status_code=400)
 
+    page = database.get_page(target_page)
+    if not page or page.get("is_active") in (0, False):
+        raise HTTPException(status_code=409, detail="Салбар идэвхгүй байна.")
+    delivered = True
+    if sender_id.startswith("meta_"):
+        token = page.get("page_access_token") or channel_env(target_page, "META_PAGE_ACCESS_TOKEN")
+        delivered = await send_meta_message(sender_id[5:], text, token, target_page)
+    elif sender_id.startswith("tg_"):
+        delivered = await send_telegram_message(sender_id[3:], text, page_id=target_page)
+    if not delivered:
+        raise HTTPException(status_code=502, detail="Илгээж чадсангүй. Сувгийн холболтыг шалгана уу.")
+
     # E-01: the message is stored under the AUTHENTICATED tenant, not the request body.
     database.log_message(sender_id=sender_id, channel="omni", sender_type="agent", content=text, page_id=target_page)
     database.record_audit_log(
@@ -1903,13 +1947,6 @@ async def manager_send_message(sender_id: str, payload: Dict[str, str], request:
         resource_type="session",
         resource_id=str(sender_id),
     )
-
-    page_obj = database.get_page(target_page)
-    page_token = page_obj.get("page_access_token") if page_obj else None
-    if sender_id.startswith("meta_"):
-        background_tasks.add_task(send_meta_message, sender_id.replace("meta_", ""), text, page_token)
-    elif sender_id.startswith("tg_"):
-        background_tasks.add_task(send_telegram_message, sender_id.replace("tg_", ""), text, page_id=target_page)
 
     return {"status": "sent", "sender_id": sender_id, "page_id": str(target_page), "message": text}
 
@@ -2197,7 +2234,7 @@ async def add_page_google_sheet_endpoint(page_id: str, payload: Dict[str, Any], 
     except Exception as e:
         return JSONResponse({
             "success": False,
-            "error": f"Хүснэгтийг уншихад алдаа гарлаа ({e}). 'Anyone with the link can view' эрхтэй эсэхийг шалгана уу."
+            "error": f"Хүснэгтийг уншихад алдаа гарлаа. 'Anyone with the link can view' эрхтэй эсэхийг шалгана уу."
         }, status_code=400)
 
     cols = list(rows[0].keys()) if rows else []
@@ -2232,7 +2269,7 @@ async def upload_page_excel_sheets_endpoint(page_id: str, request: Request, file
         permission="knowledge:write",
     )
 
-    file_bytes = await file.read()
+    file_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if not file_bytes:
         return JSONResponse({"success": False, "error": "Хоосон файл байна."}, status_code=400)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
@@ -2241,7 +2278,7 @@ async def upload_page_excel_sheets_endpoint(page_id: str, request: Request, file
     try:
         extracted_sheets = sheets_service.parse_uploaded_excel_bytes(file_bytes, file.filename or "excel.xlsx")
     except Exception as e:
-        return JSONResponse({"success": False, "error": f"Excel файл уншихад алдаа гарлаа: {e}"}, status_code=400)
+        return JSONResponse({"success": False, "error": f"Excel файл уншихад алдаа гарлаа."}, status_code=400)
 
     if not extracted_sheets:
         return JSONResponse({"success": False, "error": "Хүснэгтэд өгөгдөл олдсонгүй."}, status_code=400)
@@ -2298,7 +2335,7 @@ async def test_page_google_sheet_endpoint(page_id: str, payload: Dict[str, Any],
     except Exception as e:
         return JSONResponse({
             "success": False, 
-            "error": f"Хүснэгтийг уншиж чадсангүй ({e}). Та Google Sheet-ийнхээ 'Share' эрхийг 'Anyone with the link can view' болгосон эсэхээ шалгана уу."
+            "error": f"Хүснэгтийг уншиж чадсангүй. Та Google Sheet-ийнхээ 'Share' эрхийг 'Anyone with the link can view' болгосон эсэхээ шалгана уу."
         }, status_code=400)
     if not rows:
         return JSONResponse({
@@ -2317,6 +2354,14 @@ async def test_page_google_sheet_endpoint(page_id: str, payload: Dict[str, Any],
 # -------------------------------------------------------------
 # 10. МЭДЛЭГИЙН САН (KNOWLEDGE BASE) API
 # -------------------------------------------------------------
+def _merge_private_settings(knowledge, page):
+    public = database.public_knowledge(knowledge)
+    private = sheets_sync._parse_kb(page).get("_integrations")
+    if isinstance(private, dict):
+        public["_integrations"] = private
+    return json.dumps(public, ensure_ascii=False, indent=2)
+
+
 @app.get("/api/knowledge")
 async def get_knowledge(request: Request, page_id: Optional[str] = Query(None)):
     target_id = await core_security.enforce_tenant_scope(
@@ -2329,27 +2374,12 @@ async def get_knowledge(request: Request, page_id: Optional[str] = Query(None)):
     page_obj = database.get_page(target_id)
     if page_obj and page_obj.get("knowledge_json"):
         try:
-            return JSONResponse(json.loads(page_obj["knowledge_json"]))
+            return JSONResponse(database.public_knowledge(json.loads(page_obj["knowledge_json"])))
         except Exception as exc:
-            # Phase 57 (F-57-4). This fallback was silent. A page whose stored `knowledge_json` is
-            # not valid JSON was served the deployment's DEFAULT knowledge base with HTTP 200 and
-            # no log line anywhere. Measured live with a corrupt value written into the row:
-            #
-            #     GET /api/knowledge?page_id=p57_probe
-            #         -> 200 {"company":{"name":"Tuvshok ", ...}}      (the global default)
-            #         -> WARNING/ERROR lines mentioning knowledge: 0
-            #         -> the corrupt row was still in the database, unchanged
-            #
-            # So the agent answers from the default knowledge while the operator believes the
-            # page's own bank-account details are in effect, and nothing records the substitution.
-            # The response shape is deliberately unchanged - consumers read arbitrary KB keys - but
-            # the substitution is logged with the page id and the parse error (F-55-3's rule).
-            logger.warning(
-                "knowledge_json for page '%s' is not valid JSON (%s: %s); serving the default "
-                "knowledge base instead. The stored value was left untouched.",
-                target_id, type(exc).__name__, exc,
-            )
-    return JSONResponse(knowledge_base.load_knowledge())
+            logger.warning("Invalid knowledge_json for page %s (%s)", target_id, type(exc).__name__)
+    if target_id == database.DEFAULT_PAGE_ID:
+        return JSONResponse(database.public_knowledge(knowledge_base.load_knowledge()))
+    return JSONResponse({})
 
 @app.post("/api/knowledge")
 async def update_knowledge(payload: Dict[str, Any], request: Request, page_id: Optional[str] = Query(None)):
@@ -2361,7 +2391,8 @@ async def update_knowledge(payload: Dict[str, Any], request: Request, page_id: O
     )
     
     page_obj = database.get_page(target_id)
-    k_str = json.dumps(payload, ensure_ascii=False, indent=2)
+    payload = database.public_knowledge(payload)
+    k_str = _merge_private_settings(payload, page_obj)
 
     # Phase 56 (F-56-4). `if page_obj:` used to skip the save for a page that does not exist and
     # then fall through to the same `{"status": "success"}` return, so the response claimed a
@@ -2419,6 +2450,8 @@ async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page
         require_auth=True,
         permission="knowledge:write",
     )
+    if not isinstance(payload.get("raw_text"), str) or not isinstance(payload.get("category", ""), str):
+        raise HTTPException(400, "Текст болон салбарын төрлөө шалгана уу.")
     raw_text = str(payload.get("raw_text") or "").strip()
     if len(raw_text) < 5:
         raise HTTPException(status_code=400, detail="Бизнесийн мэдээлэл эсвэл үнийн жагсаалтаа оруулна уу (дор хаяж 5 тэмдэгт).")
@@ -2430,46 +2463,55 @@ async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page
             content={"status": "error", "written": False, "page_id": target_id, "message": f"'{target_id}' хуудас олдсонгүй."},
         )
 
+    import hashlib
     import onboarding_service
 
-    extracted = onboarding_service.extract_business_knowledge(
-        raw_text=raw_text,
-        page_name=page_obj.get("name", ""),
-        api_key=page_obj.get("gemini_api_key", ""),
-    )
-
-    existing_kb = page_obj.get("knowledge_json")
-    if isinstance(existing_kb, str):
-        try:
-            existing_kb = json.loads(existing_kb)
-        except Exception:
-            existing_kb = {}
-    if not isinstance(existing_kb, dict):
-        existing_kb = {}
-
-    merged_kb = {
-        **existing_kb,
-        "category": extracted["category"],
-        "company": {**(existing_kb.get("company") or {}), **extracted["company"]},
-        "services": extracted["services"] or existing_kb.get("services") or [],
-        "dramas": extracted["dramas"] or existing_kb.get("dramas") or [],
-        "faqs": extracted["faqs"] or existing_kb.get("faqs") or [],
-    }
+    if len(raw_text) > 12000:
+        raise HTTPException(400, "Мэдээллээ 12,000 тэмдэгтэд багтаана уу.")
+    extracted = onboarding_service.parse_business_post(raw_text, page_obj.get("name") or "")
+    if not extracted["services"] and not any(v for k,v in extracted["company"].items() if k != "name"):
+        raise HTTPException(400, "Үнэ, утас эсвэл тайлбар оруулна уу.")
+    if payload.get("category") and payload["category"] not in onboarding_service.VALID_CATEGORIES:
+        raise HTTPException(400, "Салбарын төрөл буруу байна.")
+    if payload.get("category") in onboarding_service.VALID_CATEGORIES:
+        extracted["category"] = payload["category"]
+    original = page_obj.get("knowledge_json")
+    try:
+        existing_kb = json.loads(original or "{}")
+        if not isinstance(existing_kb, dict):
+            raise ValueError()
+    except ValueError:
+        raise HTTPException(409, "Одоогийн мэдээллийг уншиж чадсангүй. Админд хандана уу.")
+    try:
+        merged_kb = onboarding_service.merge_catalog(existing_kb, extracted)
+    except (AttributeError, TypeError, ValueError):
+        raise HTTPException(409, "Өмнөх жагсаалтын бүтэц буруу байна. Админд хандана уу.")
+    if payload.get("category") in onboarding_service.VALID_CATEGORIES:
+        merged_kb["category"] = payload["category"]
+    elif extracted["category"] == "general":
+        merged_kb["category"] = page_obj.get("category") or merged_kb["category"]
+    extracted["category"] = merged_kb["category"]
     k_str = json.dumps(merged_kb, ensure_ascii=False, indent=2)
-
-    database.save_page(
-        page_id=target_id,
-        name=page_obj.get("name", "Page"),
-        category=extracted["category"],
-        page_access_token=page_obj.get("page_access_token", ""),
-        verify_token=page_obj.get("verify_token") or "",
-        knowledge_json=k_str,
-        gemini_api_key=page_obj.get("gemini_api_key", ""),
-        monthly_token_limit=page_obj.get("monthly_token_limit", 100000),
-        is_active=(0 if page_obj.get("is_active") in (0, False) else 1),
-    )
+    revision = hashlib.sha256(json.dumps([target_id, original, raw_text, page_obj.get("category"), extracted["category"], page_obj.get("name")]).encode()).hexdigest()
+    if payload.get("preview") is True:
+        return {"status": "preview", "revision": revision, "draft": extracted,
+                "guidance": onboarding_service.describe_business(extracted).splitlines()[1]}
+    if payload.get("revision") != revision:
+        raise HTTPException(409, "Мэдээлэл өөрчлөгдсөн байна. Дахин задалж шалгана уу.")
+    conn = database.get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""UPDATE pages SET knowledge_json=?, category=?
+                       WHERE page_id=? AND COALESCE(knowledge_json,'')=?
+                       AND COALESCE(category,'')=?""",
+                    (k_str, extracted["category"], target_id, original or "", page_obj.get("category") or ""))
+        if cur.rowcount != 1:
+            raise HTTPException(409, "Мэдээлэл өөрчлөгдсөн байна. Дахин задалж шалгана уу.")
+        conn.commit()
+    finally:
+        conn.close()
     if target_id == database.DEFAULT_PAGE_ID:
-        knowledge_base.save_knowledge(merged_kb)
+        knowledge_base.save_knowledge(database.public_knowledge(merged_kb))
 
     agent.reset_sessions(target_id)
     slug = page_obj.get("client_username") or target_id
@@ -2479,7 +2521,7 @@ async def auto_onboard_knowledge(payload: Dict[str, Any], request: Request, page
         "category": extracted["category"],
         "services_count": len(merged_kb["services"]),
         "faqs_count": len(merged_kb["faqs"]),
-        "knowledge": merged_kb,
+        "knowledge": database.public_knowledge(merged_kb),
         "demo_path": f"/b/{slug}",
         "message": f"Амжилттай! {len(merged_kb['services'])} үйлчилгээ, {len(merged_kb['faqs'])} FAQ автоматаар бөглөгдлөө.",
     }
@@ -2562,7 +2604,7 @@ async def health_check():
                 return None
             return int(row[0] if not isinstance(row, dict) else list(row.values())[0])
         except Exception as exc:
-            logger.warning(f"health: count({name}) unavailable: {exc}")
+            logger.warning(f"health: count({name}) unavailable: {type(exc).__name__}")
             return None
         finally:
             if cur is not None:
@@ -2597,7 +2639,7 @@ async def health_check():
         "rate_limit_backend": core_rate_limit.get_limiter().backend(),
         "rate_limits_shared_across_workers": core_rate_limit.get_limiter().is_shared(),
         "meta_token_configured": bool(os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()),
-        "telegram_configured": bool(os.getenv("TELEGRAM_BOT_TOKEN", "").strip()),
+        "telegram_configured": bool(channel_env(None, "TELEGRAM_BOT_TOKEN")),
         # None means "could not be counted"; it is not reported as 0.
         "total_pages": total_pages,
         "total_leads": total_leads,
@@ -2619,7 +2661,7 @@ async def readiness_check():
         cur.fetchone()
         db_ok = True
     except Exception as e:
-        logger.error(f"Readiness DB check failed: {e}")
+        logger.error(f"Readiness DB check failed: {type(e).__name__}")
     finally:
         if cur is not None:
             try:
@@ -2936,7 +2978,6 @@ def _html_template_env() -> "jinja2.Environment":
     One constructor rather than two: a security setting duplicated at two call sites is a
     setting that will eventually be applied to only one of them.
     """
-    import jinja2
 
     return jinja2.Environment(
         loader=jinja2.FileSystemLoader(searchpath="templates"),
@@ -3066,14 +3107,14 @@ async def qpay_webhook_callback(request: Request, invoice_id: Optional[str] = Qu
         return Response(content="SUCCESS", media_type="text/plain", status_code=200)
 
     page = database.get_page(inv.get("page_id", database.DEFAULT_PAGE_ID)) or {}
-    qpay_user = page.get("qpay_username") or os.getenv("QPAY_USERNAME", "").strip()
-    qpay_pass = page.get("qpay_password") or os.getenv("QPAY_PASSWORD", "").strip()
-    qpay_obj_id = (
-        body.get("object_id")
-        or request.query_params.get("object_id")
-        or request.query_params.get("qpay_payment_id")
-        or inv.get("qpay_invoice_id")
-    )
+    qpay_user = page.get("qpay_username") or channel_env(inv.get("page_id"), "QPAY_USERNAME")
+    qpay_pass = page.get("qpay_password") or channel_env(inv.get("page_id"), "QPAY_PASSWORD")
+    # Always check the provider invoice bound at creation, never a callback-selected one.
+    qpay_obj_id = inv.get("qpay_invoice_id")
+    if not page or not inv.get("page_id") or inv.get("status") != "PENDING":
+        return Response(content="INVALID_INVOICE", status_code=400)
+    if body.get("object_id") and qpay_obj_id and str(body["object_id"]) != str(qpay_obj_id):
+        return Response(content="INVOICE_MISMATCH", status_code=400)
 
     # 2. Credential & Provider Verification (Fail-Closed)
     allow_mock_callback = (
@@ -3102,10 +3143,12 @@ async def qpay_webhook_callback(request: Request, invoice_id: Optional[str] = Qu
             expected_currency=expected_currency,
         )
         if not detail.get("verified"):
-            logger.warning(f"QPay live verification failed for {inv_id}: {detail}")
+            logger.warning("QPay live verification failed")
             return Response(content="FAILED_VERIFICATION", media_type="text/plain", status_code=400)
 
-        provider_payment_id = detail.get("provider_payment_id") or str(qpay_obj_id)
+        provider_payment_id = str(detail.get("provider_payment_id") or "").strip()
+        if not provider_payment_id:
+            return Response(content="FAILED_VERIFICATION", status_code=400)
         callback_verified = 1
 
     # 3. Only process payment once provider verification has genuinely passed
@@ -3125,6 +3168,8 @@ async def qpay_webhook_callback(request: Request, invoice_id: Optional[str] = Qu
     # refused, and would only re-drive a settled payment. The audit gap is an
     # operator-reconciliation problem, not a provider-retry problem.
     fintech_service.report_audit_outcome(result, caller="qpay_callback")
+    if not result.get("success"):
+        return Response(content="PAYMENT_NOT_SETTLED", media_type="text/plain", status_code=503)
     return Response(content="SUCCESS", media_type="text/plain", status_code=200)
 
 @app.post("/api/fintech/invoices/{invoice_id}/simulate-pay")
@@ -3325,7 +3370,7 @@ async def create_invoice_manual_api(
     # the unguarded `int(...)` above and two through a dict that travelled into a SQL parameter
     # (see `_payload_int` and `_payload_text` for the request_ids). Phase 55 swept this class by
     # grepping for `.strip()`, which is why an `int(payload.get(...))` in the same class survived it.
-    amount = _payload_int(payload, "amount", 10000)
+    amount = _payload_int(payload, "amount", 0)
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Мөнгөн дүн 0-ээс их байх ёстой")
     desc = _payload_text(payload, "description", "Үйлчилгээний төлбөр")
@@ -3359,6 +3404,8 @@ async def create_invoice_manual_api(
         channel="manual",
         base_url=base_url
     )
+    if order.get("success") is False:
+        raise HTTPException(status_code=502, detail=order["message"])
     return order
 
 # -------------------------------------------------------------
@@ -3454,7 +3501,7 @@ async def import_cargo_manifest_api(
         require_auth=True,
         permission="cargo:write",
     )
-    file_bytes = await file.read()
+    file_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(file_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Excel файлын хэмжээ 10MB-аас хэтэрсэн байна!")
     return cargo_service.import_manifest_from_excel_bytes(pid or database.DEFAULT_PAGE_ID, file_bytes, file.filename)
@@ -3785,12 +3832,12 @@ async def get_executive_settings_api(request: Request, page_id: Optional[str] = 
         permission="executive:read",
     )
     page = database.get_page(pid or database.DEFAULT_PAGE_ID) or {}
-    bot_token = page.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN", "")
+    bot_token = page.get("telegram_bot_token") or channel_env(pid, "TELEGRAM_BOT_TOKEN")
     masked_token = f"{bot_token[:6]}...{bot_token[-4:]}" if len(bot_token) > 10 else ("Тохируулаагүй" if not bot_token else "***")
     return {
         "telegram_bot_token_masked": masked_token,
         "has_bot_token": bool(bot_token),
-        "telegram_manager_chat_id": page.get("telegram_manager_chat_id") or os.getenv("TELEGRAM_MANAGER_CHAT_ID", ""),
+        "telegram_manager_chat_id": page.get("telegram_manager_chat_id") or channel_env(pid, "TELEGRAM_MANAGER_CHAT_ID"),
         "daily_report_time": page.get("daily_report_time", "08:30"),
         "daily_report_enabled": bool(page.get("daily_report_enabled", 1))
     }
@@ -4216,6 +4263,7 @@ async def get_appointments_summary_api(request: Request, page_id: Optional[str] 
 @app.post("/api/chat/voice")
 async def voice_chat_endpoint(
     request: Request,
+    background_tasks: BackgroundTasks,
     file: Optional[UploadFile] = File(None),
     audio_file: Optional[UploadFile] = File(None),
     page_id: Optional[str] = Form(None),
@@ -4238,7 +4286,7 @@ async def voice_chat_endpoint(
     if not upload:
         raise HTTPException(status_code=400, detail="Аудио файл шаардлагатай")
 
-    audio_bytes = await upload.read()
+    audio_bytes = await upload.read(MAX_UPLOAD_BYTES + 1)
     if len(audio_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Аудио файлын хэмжээ 10MB-аас хэтэрсэн байна!")
     if len(audio_bytes) < 16 or audio_bytes.lstrip()[:1] == b"<":
@@ -4264,9 +4312,11 @@ async def voice_chat_endpoint(
         audio_bytes=audio_bytes,
         audio_mime=mime,
         sender_id=effective_sender_id,
-        channel="web_voice",
+        channel="preview" if user and effective_sender_id.startswith("sim_") else "web_voice",
         page_id=pid
     )
+    if result.get("registered") and result.get("reg_info"):
+        await _dispatch_webhook_task(background_tasks, notify_manager_telegram, result["reg_info"], pid)
     return result
 
 @app.get("/", response_class=HTMLResponse)

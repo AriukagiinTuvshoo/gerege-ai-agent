@@ -8,9 +8,10 @@ import httpx
 from dotenv import load_dotenv
 
 import database
+from core.channel_settings import channel_env
 from core import security as core_security
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 logger = logging.getLogger("executive_bot")
 
 # -------------------------------------------------------------
@@ -67,8 +68,8 @@ async def send_executive_report(
 ) -> Dict[str, Any]:
     """Тайланг тухайн эзний Telegram чат руу илгээх"""
     page = database.get_page(page_id) if page_id else {}
-    bot_token = (page.get("telegram_bot_token") if page else None) or os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-    target_chat_id = chat_id or (page.get("telegram_manager_chat_id") if page else None) or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "").strip()
+    bot_token = (page.get("telegram_bot_token") if page else None) or channel_env(page_id, "TELEGRAM_BOT_TOKEN")
+    target_chat_id = chat_id or (page.get("telegram_manager_chat_id") if page else None) or channel_env(page_id, "TELEGRAM_MANAGER_CHAT_ID")
 
     if not bot_token:
         return {"success": False, "message": "Telegram Bot Token тохируулаагүй байна"}
@@ -92,7 +93,7 @@ async def send_executive_report(
             else:
                 # F-34-3: the response body is NOT returned to the caller. Telegram echoes the
                 # request URL in some error payloads, and that URL contains the bot token.
-                logger.error(f"Telegram API Error [{res.status_code}]: {res.text}")
+                logger.error(f"Telegram API Error [{res.status_code}]")
                 return {
                     "success": False,
                     "message": f"Telegram алдаа [{res.status_code}]. Bot токен болон chat ID-г шалгана уу.",
@@ -103,7 +104,7 @@ async def send_executive_report(
         # `https://api.telegram.org/bot<TOKEN>/sendMessage`, so any transport error
         # disclosed the tenant's bot token to whoever called this endpoint. The detail
         # stays in the server log; the client gets a stable message with no secret.
-        logger.error(f"Error sending executive report: {type(e).__name__}: {e}")
+        logger.error(f"Error sending executive report: {type(e).__name__}")
         return {
             "success": False,
             "message": "Telegram-т холбогдоход алдаа гарлаа. Сүлжээ болон Bot Token-оо шалгана уу.",
@@ -183,7 +184,7 @@ async def handle_owner_command(chat_id: str, text: str, page_id: Optional[str] =
     cmd = text.strip().lower()
     page = database.get_page(page_id) if page_id else {}
     page = page or {}
-    existing_mgr_id = (page.get("telegram_manager_chat_id") or os.getenv("TELEGRAM_MANAGER_CHAT_ID", "")).strip()
+    existing_mgr_id = (page.get("telegram_manager_chat_id") or channel_env(page_id, "TELEGRAM_MANAGER_CHAT_ID")).strip()
 
     if cmd.startswith("/start"):
         parts = text.strip().split()
@@ -270,7 +271,7 @@ async def handle_owner_command(chat_id: str, text: str, page_id: Optional[str] =
             if page_id:
                 database.update_page_telegram_settings(
                     page_id=page_id,
-                    bot_token=page.get("telegram_bot_token") or os.getenv("TELEGRAM_BOT_TOKEN", ""),
+                    bot_token=page.get("telegram_bot_token") or channel_env(page_id, "TELEGRAM_BOT_TOKEN"),
                     manager_chat_id=str(chat_id)
                 )
             # O-51-4: which of the three branches ran is the fact worth recording, and the

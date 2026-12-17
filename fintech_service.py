@@ -11,8 +11,10 @@ from typing import Dict, Any, List, Optional, Tuple
 from dotenv import load_dotenv
 
 import database
+from core.channel_settings import channel_env
+from core.security import is_production_mode
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 logger = logging.getLogger("fintech_service")
 
 # Static qrcodes хавтас бэлтгэх
@@ -141,7 +143,7 @@ def generate_qr_image(text: str, filename: Optional[str] = None) -> Tuple[str, s
 
         return data_uri, file_url
     except Exception as e:
-        logger.error(f"QR зураг үүсгэхэд алдаа: {e}")
+        logger.error(f"QR зураг үүсгэхэд алдаа: {type(e).__name__}")
         return "", ""
 
 def build_bank_deep_links(qr_text: str) -> List[Dict[str, Any]]:
@@ -164,7 +166,7 @@ def build_bank_deep_links(qr_text: str) -> List[Dict[str, Any]]:
 # -------------------------------------------------------------
 # 2. И-БАРИМТ (E-BARIMT POSAPI 3.0) ҮҮСГЭГЧ СТАНДАРТ
 # -------------------------------------------------------------
-def generate_ebarimt(amount: int, merchant_tin: str = "6408194", company_name: str = "Гэрэгэ Системс") -> Dict[str, Any]:
+def generate_ebarimt(amount: int, merchant_tin: str = "", company_name: str = "Гэрэгэ Системс") -> Dict[str, Any]:
     """
     И-Баримт POSAPI 3.0 татварын задаргаа.
     P0-11: Бодит POSAPI 3.0 (EBARIMT_POSAPI_URL) холбоогүй үед хуурамч сугалааны дугаар
@@ -175,7 +177,7 @@ def generate_ebarimt(amount: int, merchant_tin: str = "6408194", company_name: s
     subtotal = amount - vat - city_tax
 
     posapi_url = os.getenv("EBARIMT_POSAPI_URL", "").strip()
-    if not posapi_url:
+    if not posapi_url or not merchant_tin:
         return {
             "lottery": "",
             "qr_data": "",
@@ -205,6 +207,8 @@ def generate_ebarimt(amount: int, merchant_tin: str = "6408194", company_name: s
             resp = client.post(posapi_url, json=payload)
             if resp.status_code == 200:
                 body = resp.json() if resp.content else {}
+                if body.get("error") or body.get("success") is False or str(body.get("status", "SUCCESS")).upper() not in ("SUCCESS", "OK"):
+                    raise ValueError("POSAPI rejected receipt")
                 lottery = str(body.get("lottery") or "").strip()
                 qr_data = str(body.get("qrData") or body.get("qr_data") or "").strip()
             else:
@@ -212,7 +216,7 @@ def generate_ebarimt(amount: int, merchant_tin: str = "6408194", company_name: s
                 logger.warning(f"POSAPI 3.0 non-200 response: {resp.status_code}")
     except Exception as exc:
         posapi_error = type(exc).__name__
-        logger.warning(f"POSAPI 3.0 request failed: {exc}")
+        logger.warning(f"POSAPI 3.0 request failed: {type(exc).__name__}")
 
     return {
         "lottery": lottery,
@@ -244,9 +248,9 @@ async def get_qpay_token(username: str, password: str) -> Optional[str]:
             if res.status_code == 200:
                 data = res.json()
                 return data.get("access_token")
-            logger.error(f"QPay Auth Error [{res.status_code}]: {res.text}")
+            logger.error(f"QPay Auth Error [{res.status_code}]")
     except Exception as e:
-        logger.error(f"QPay Auth Exception: {e}")
+        logger.error(f"QPay Auth Exception: {type(e).__name__}")
     return None
 
 async def create_qpay_invoice_live(
@@ -273,9 +277,9 @@ async def create_qpay_invoice_live(
             res = await client.post(url, headers=headers, json=payload, timeout=12.0)
             if res.status_code == 200:
                 return res.json()
-            logger.error(f"QPay Create Invoice Error [{res.status_code}]: {res.text}")
+            logger.error(f"QPay Create Invoice Error [{res.status_code}]")
     except Exception as e:
-        logger.error(f"QPay Create Invoice Exception: {e}")
+        logger.error(f"QPay Create Invoice Exception: {type(e).__name__}")
     return None
 
 
@@ -329,7 +333,7 @@ async def check_qpay_payment_live_detailed(
                     result["verified"] = True
                     return result
     except Exception as e:
-        logger.error(f"QPay Payment Check Exception: {e}")
+        logger.error(f"QPay Payment Check Exception: {type(e).__name__}")
     return result
 
 
@@ -368,10 +372,11 @@ async def create_payment_order(
     invoice_id = f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:6].upper()}"
 
     # Хуудасны мэдээлэл болон QPay тохиргоог шалгах
+    base_url = os.getenv("PUBLIC_BASE_URL", "").strip() or base_url
     page = database.get_page(page_id) or {}
-    qpay_user = page.get("qpay_username") or os.getenv("QPAY_USERNAME", "").strip()
-    qpay_pass = page.get("qpay_password") or os.getenv("QPAY_PASSWORD", "").strip()
-    qpay_code = page.get("qpay_invoice_code") or os.getenv("QPAY_INVOICE_CODE", "").strip()
+    qpay_user = page.get("qpay_username") or channel_env(page_id, "QPAY_USERNAME")
+    qpay_pass = page.get("qpay_password") or channel_env(page_id, "QPAY_PASSWORD")
+    qpay_code = page.get("qpay_invoice_code") or channel_env(page_id, "QPAY_INVOICE_CODE")
 
     qr_text = ""
     deep_links = []
@@ -391,7 +396,7 @@ async def create_payment_order(
                 description=description,
                 callback_url=callback
             )
-            if live_res and "qr_text" in live_res:
+            if live_res and live_res.get("qr_text") and live_res.get("invoice_id"):
                 qr_text = live_res["qr_text"]
                 qpay_invoice_id = live_res.get("invoice_id")
                 is_live = True
@@ -407,6 +412,8 @@ async def create_payment_order(
                         })
 
     # 2. Хэрэв шууд QPay түлхүүр хараахан байхгүй бол Smart Simulator / Sandbox горимоор стандарт QR & Deep Links үүсгэх
+    if not qr_text and is_production_mode():
+        return {"success": False, "is_live_qpay": False, "message": "QPay нэхэмжлэх үүссэнгүй. Салбарын холболтыг шалгана уу."}
     if not qr_text:
         # Стандарт Монгол QPay payload формат
         qr_text = f"qpay://payment?invoice_id={invoice_id}&amount={amount}&merchant={page_id}&desc={description}"
@@ -462,10 +469,11 @@ def create_payment_order_sync(
     import uuid
     invoice_id = f"QP-{datetime.now().strftime('%Y%m%d%H%M')}-{uuid.uuid4().hex[:6].upper()}"
 
+    base_url = os.getenv("PUBLIC_BASE_URL", "").strip() or base_url
     page = database.get_page(page_id) or {}
-    qpay_user = page.get("qpay_username") or os.getenv("QPAY_USERNAME", "").strip()
-    qpay_pass = page.get("qpay_password") or os.getenv("QPAY_PASSWORD", "").strip()
-    qpay_code = page.get("qpay_invoice_code") or os.getenv("QPAY_INVOICE_CODE", "").strip()
+    qpay_user = page.get("qpay_username") or channel_env(page_id, "QPAY_USERNAME")
+    qpay_pass = page.get("qpay_password") or channel_env(page_id, "QPAY_PASSWORD")
+    qpay_code = page.get("qpay_invoice_code") or channel_env(page_id, "QPAY_INVOICE_CODE")
 
     qr_text = ""
     deep_links = []
@@ -494,7 +502,7 @@ def create_payment_order_sync(
                         )
                         if inv_res.status_code == 200:
                             live_res = inv_res.json()
-                            if live_res and "qr_text" in live_res:
+                            if live_res and live_res.get("qr_text") and live_res.get("invoice_id"):
                                 qr_text = live_res["qr_text"]
                                 qpay_invoice_id = live_res.get("invoice_id")
                                 is_live = True
@@ -506,8 +514,10 @@ def create_payment_order_sync(
                                         "logo_svg": "",
                                     })
         except Exception as e:
-            logger.error(f"QPay Sync Invoice Exception: {e}")
+            logger.error(f"QPay Sync Invoice Exception: {type(e).__name__}")
 
+    if not qr_text and is_production_mode():
+        return {"success": False, "is_live_qpay": False, "message": "QPay нэхэмжлэх үүссэнгүй. Салбарын холболтыг шалгана уу."}
     if not qr_text:
         qr_text = f"qpay://payment?invoice_id={invoice_id}&amount={amount}&merchant={page_id}&desc={description}"
         deep_links = build_bank_deep_links(qr_text)
@@ -631,6 +641,9 @@ async def process_successful_payment(
 
     page_id = inv.get("page_id", database.DEFAULT_PAGE_ID)
 
+    if inv.get("status") != "PENDING" or not page_id:
+        return {"success": False, "message": "Нэхэмжлэх төлөх боломжгүй.", "audit_recorded": None}
+
     # Idempotency & Replay Lock: concurrent callback-ууд давхар баримт олгохоос хамгаална
     if not database.claim_notification_lock(
         f"qpay_paid:{invoice_id}",
@@ -638,6 +651,8 @@ async def process_successful_payment(
         channel="qpay",
     ):
         fresh_inv = database.get_invoice(invoice_id) or inv
+        if fresh_inv.get("status") != "PAID":
+            return {"success": False, "message": "Төлбөр шалгаж байна. Дахин шалгана уу.", "audit_recorded": None}
         # Same `None` policy as the already-PAID branch above, and for the same reason:
         # the lock is held by the call that is doing the work, so this one settled
         # nothing and must not claim an audit it did not write. Any other choice would
@@ -666,19 +681,34 @@ async def process_successful_payment(
             or ""
         ).strip() or None
 
-    # 1. И-Баримт үүсгэх
-    page = database.get_page(page_id) or {}
-    company_name = page.get("name", "Гэрэгэ Системс")
-    ebarimt = generate_ebarimt(amount=amount, company_name=company_name)
-
-    # 2. Өгөгдлийн санд нэхэмжлэхийг шинэчлэх
+    # Only the transaction that actually settles this invoice may issue a receipt.
     updated_inv = database.mark_invoice_paid(
-        invoice_id=invoice_id,
-        ebarimt_lottery=ebarimt["lottery"],
-        ebarimt_qr=ebarimt["qr_data"],
-        provider_payment_id=provider_payment_id,
-        callback_verified=callback_verified,
+        invoice_id=invoice_id, provider_payment_id=provider_payment_id,
+        callback_verified=callback_verified, require_transition=True,
     )
+    if not updated_inv:
+        return {"success": False, "message": "Гүйлгээг дахин шалгана уу.", "audit_recorded": None}
+    page = database.get_page(page_id) or {}
+    company_name = page.get("name") or ""
+    suffix = "" if page_id == database.DEFAULT_PAGE_ID else "_" + str(page_id)
+    tin = os.getenv("EBARIMT_MERCHANT_TIN" + suffix, "").strip()
+    ebarimt = {"qr_data": "", "lottery": ""}
+    if callback_verified and page.get("ebarimt_enabled") and tin:
+        ebarimt = generate_ebarimt(amount=amount, company_name=company_name, merchant_tin=tin)
+        if ebarimt["qr_data"]:
+            conn = database.get_connection()
+            try:
+                conn.cursor().execute("""UPDATE invoices SET ebarimt_lottery=?, ebarimt_qr=?
+                                         WHERE invoice_id=? AND page_id=? AND status='PAID'""",
+                                      (ebarimt["lottery"], ebarimt["qr_data"], invoice_id, page_id))
+                conn.commit()
+                updated_inv = database.get_invoice(invoice_id)
+            finally:
+                conn.close()
+    issued = bool(ebarimt["qr_data"])
+    if not issued:
+        ebarimt["lottery"] = ""
+    receipt_status = "И-Баримт олгогдлоо" if issued else "И-Баримт баталгаажаагүй"
 
     # E-02 Phase 11 (R17). This block used to be `except Exception: pass`, which turned a
     # caller-side TypeError into SILENT loss: every payment confirmation went unaudited
@@ -713,16 +743,20 @@ async def process_successful_payment(
             invoice_id, page_id, exc_info=True,
         )
 
+    if not callback_verified and str(provider_payment_id).startswith(("SIMULATED_", "MOCK_QPAY_")):
+        return {"success": True, "message": "Туршилтын төлбөр бүртгэгдлээ.", "invoice": updated_inv,
+                "receipt_issued": False, "ebarimt": ebarimt, "audit_recorded": audit_ok}
+
     # 3. CRM бүртгэлд бүртгэх / төлөв шинэчлэх
     phone_clean = (sender_id or "").replace("meta_", "").replace("tg_", "") or "Утас бүртгэлгүй"
-    lead_name = f"QPay Харилцагч ({ebarimt['lottery']})"
+    lead_name = "QPay Харилцагч"
     reg_id = database.save_registration(
         name=lead_name,
         phone=phone_clean,
         service=f"QPay: {description} ({amount:,.0f}₮)",
         channel=channel,
         sender_id=sender_id,
-        notes=f"Төлбөр төлөгдсөн (QPay: {invoice_id}). И-Баримтын сугалаа: {ebarimt['lottery']}",
+        notes=f"Төлбөр төлөгдсөн (QPay: {invoice_id}). {receipt_status}",
         status="verified",
         page_id=page_id
     )
@@ -731,35 +765,33 @@ async def process_successful_payment(
     try:
         database.sync_to_csv(page_id=page_id)
     except Exception as e:
-        logger.warning(f"CSV sync skipped: {e}")
+        logger.warning(f"CSV sync skipped: {type(e).__name__}")
 
     # 5. Хэрэглэгчид баталгаажуулах мессеж илгээх
-    receipt_msg = (
-        f"Төлбөр амжилттай баталгаажлаа! 🎉\n\n"
-        f"💳 Төлсөн дүн: {amount:,.0f}₮\n"
-        f"🧾 И-БАРИМТ:\n"
-        f"• Сугалааны дугаар: {ebarimt['lottery']}\n"
-        f"• ДДТД (Код): {ebarimt['qr_data'][:16]}...\n\n"
-        f"Үйлчилгээг сонгосонд баярлалаа! Таны эрх автоматаар нээгдлээ. 🎬✨"
-    )
+    receipt_msg = f"Төлбөр баталгаажлаа. Төлсөн дүн {amount:,.0f}₮. {receipt_status}."
+    if issued and ebarimt["lottery"]:
+        receipt_msg += f" Сугалааны дугаар {ebarimt['lottery']}."
 
     # Сувгаар нь хариу дамжуулах
     try:
         if (channel in ("meta", "facebook", "instagram", "facebook/instagram") or (sender_id and sender_id.startswith("meta_"))) and sender_id:
             from main import send_meta_message
             page_token = page.get("page_access_token")
-            await send_meta_message(sender_id.replace("meta_", ""), receipt_msg, page_token=page_token)
+            await send_meta_message(sender_id.replace("meta_", ""), receipt_msg, page_token=page_token, page_id=page_id)
         elif (channel == "telegram" or (sender_id and sender_id.startswith("tg_"))) and sender_id:
             from main import send_telegram_message
-            await send_telegram_message(sender_id.replace("tg_", ""), receipt_msg)
+            await send_telegram_message(sender_id.replace("tg_", ""), receipt_msg, page_id=page_id)
     except Exception as e:
-        logger.warning(f"Chat messaging notification skipped: {e}")
+        logger.warning(f"Chat messaging notification skipped: {type(e).__name__}")
 
     # Менежерт мэдэгдэх
     try:
         from main import notify_manager_telegram
         await notify_manager_telegram({
+            "page_id": page_id,
             "id": reg_id,
+            "amount": amount,
+            "status": "verified",
             "service": f"{company_name} (QPay {amount:,.0f}₮)",
             "name": lead_name,
             "phone": phone_clean,
@@ -767,11 +799,12 @@ async def process_successful_payment(
             "created_at": datetime.now().strftime("%H:%M:%S")
         })
     except Exception as e:
-        logger.warning(f"Manager notification skipped: {e}")
+        logger.warning(f"Manager notification skipped: {type(e).__name__}")
 
     return {
         "success": True,
-        "message": "Төлбөр амжилттай баталгаажиж, И-Баримт олгогдлоо",
+        "message": f"Төлбөр баталгаажлаа. {receipt_status}.",
+        "receipt_issued": issued,
         "invoice": updated_inv,
         "ebarimt": ebarimt,
         # E-02 Phase 11 (R17): False means the payment succeeded but its

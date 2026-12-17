@@ -303,7 +303,7 @@ class TestTheLegitimateFlowsStillWork:
         assert reply, "a holder of the configured secret may still re-register"
         assert registered_owner["writes"], "and the page row must record the new recipient"
         assert str(registered_owner["writes"][-1].get("manager_chat_id")) == str(STRANGER)
-        assert os.environ.get("TELEGRAM_MANAGER_CHAT_ID") == str(STRANGER)
+        assert os.getenv("TELEGRAM_MANAGER_CHAT_ID") != str(STRANGER), "A tenant transfer must not change the global owner"
 
     def test_a_first_start_still_claims_an_unregistered_slot(self, monkeypatch, unregistered):
         """Onboarding is unchanged: with nobody registered, `/start` claims the slot.
@@ -329,9 +329,11 @@ class TestTheLegitimateFlowsStillWork:
         )
         monkeypatch.setenv("TELEGRAM_MANAGER_CHAT_ID", OWNER)
         monkeypatch.delenv("VERIFY_TOKEN", raising=False)
-        assert _start(STRANGER, f"/start {PUBLISHED}") is None
-        assert os.environ.get("TELEGRAM_MANAGER_CHAT_ID") == OWNER
-        assert _start(OWNER, "/help"), "the owner named by the environment still works"
+        assert _start(STRANGER, f"/start {PUBLISHED}", page_id=database.DEFAULT_PAGE_ID) is None
+        assert not writes
+        assert _start(OWNER, "/help", page_id="p51") is None
+        assert os.getenv("TELEGRAM_MANAGER_CHAT_ID") == OWNER
+        assert _start(OWNER, "/help", page_id=database.DEFAULT_PAGE_ID), "the owner named by the environment still works"
 
     def test_owner_only_commands_stay_owner_only(self, monkeypatch, registered_owner):
         monkeypatch.delenv("VERIFY_TOKEN", raising=False)

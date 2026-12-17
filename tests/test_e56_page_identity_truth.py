@@ -561,7 +561,7 @@ class TestInvoiceBodiesAreTypedAtTheBoundary:
     def test_the_handler_reads_all_three_body_fields_through_a_guard(self):
         source = _read("main.py")
         span = _function_span(source, "create_invoice_manual_api")
-        assert '_payload_int(payload, "amount", 10000)' in span
+        assert '_payload_int(payload, "amount", 0)' in span
         assert '_payload_text(payload, "description"' in span
         assert '_payload_text(payload, "sender_id"' in span
 
@@ -1085,7 +1085,7 @@ class TestDashboardConsumersReadTheResponse:
         if node is None:  # pragma: no cover - node is present in this environment
             pytest.skip("node is not installed")
         for index, block in enumerate(blocks, 1):
-            fd, path = tempfile.mkstemp(suffix=".js", dir="/tmp")
+            fd, path = tempfile.mkstemp(suffix=".js")
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     fh.write(block)
@@ -1105,9 +1105,9 @@ class TestDashboardConsumersReadTheResponse:
         assert name, "the import-manifest consumer moved"
         span = _js_function_source(html, name)
         assert name == "submitCargoManifest"
-        assert "if (data.success)" in span
+        assert "if (res.ok && data.success)" in span
         assert "} else {" in span
-        assert "alert(data.message || 'Импортлоход алдаа гарлаа')" in span
+        assert "showToast(data.message || 'Импортлоход алдаа гарлаа', 'error')" in span
         # A non-JSON answer (a proxy 502, say) lands in the catch and still tells the operator.
         assert "} catch (e) {" in span and "Холболтын алдаа" in span
 

@@ -6,7 +6,7 @@ import threading
 from typing import Optional, Any, List, Sequence, Dict, Set
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"), override=False)
 logger = logging.getLogger("core.db_engine")
 
 _SQLALCHEMY_ENGINE = None

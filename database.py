@@ -166,7 +166,8 @@ def init_db():
                 except Exception:
                     pass
             
-            page_token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
+            from core.channel_settings import channel_env
+            page_token = channel_env(DEFAULT_PAGE_ID, "META_PAGE_ACCESS_TOKEN")
             magic = secrets.token_urlsafe(24)
             cursor.execute("""
                 INSERT INTO pages (
@@ -1160,6 +1161,25 @@ def update_page_gemini_key(page_id: str, gemini_key: str, monthly_limit: Optiona
     # directly (measured), and its one caller is that handler.
     return written
 
+def reserve_page_tokens(page_id: str, amount: int) -> bool:
+    """Atomically admit a turn against this branch's remaining token budget."""
+    if amount <= 0:
+        raise ValueError("A positive token reservation is required")
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE pages SET tokens_used = COALESCE(tokens_used, 0) + ?
+            WHERE page_id = ? AND is_active = 1
+            AND COALESCE(tokens_used, 0) + ? <= monthly_token_limit
+        """, (amount, page_id, amount))
+        admitted = cursor.rowcount == 1
+        conn.commit()
+        return admitted
+    finally:
+        conn.close()
+
+
 def increment_page_tokens(page_id: str, tokens: int) -> int:
     """Токен ашиглалтыг нэмэгдүүлж тооцох"""
     conn = get_connection()
@@ -1181,8 +1201,23 @@ def increment_page_tokens(page_id: str, tokens: int) -> int:
     return row[0] if row else 0
 
 # ----------------- PAGES / TENANTS CRUD -----------------
+def public_knowledge(raw):
+    """Keep integration credentials and delivery metadata out of catalog responses."""
+    try:
+        catalog = json.loads(raw) if isinstance(raw, str) else raw
+    except (ValueError, RecursionError):
+        return {}
+    if not isinstance(catalog, dict):
+        return {}
+    return {k: v for k, v in catalog.items() if k != "_integrations"}
+
+
 def _sanitize_page_secrets(d: Dict[str, Any], include_magic_token: bool = False) -> Dict[str, Any]:
     """Нууц токенуудыг зөвхөн masked хэлбэрээр үлдээж, жинхэнэ утгуудыг dict-ээс бүрэн устгах"""
+    if "knowledge_json" in d:
+        raw = d["knowledge_json"]
+        catalog = public_knowledge(raw)
+        d["knowledge_json"] = json.dumps(catalog, ensure_ascii=False) if isinstance(raw, str) else catalog
     d["has_custom_gemini_key"] = bool(d.get("gemini_api_key"))
     d["has_password"] = bool(d.get("client_password_hash"))
     d["has_page_token"] = bool(d.get("page_access_token"))
@@ -1747,7 +1782,7 @@ def get_active_sessions(page_id: Optional[str] = None) -> List[Dict]:
                    (SELECT sender_type FROM messages WHERE sender_id = s.sender_id AND page_id = s.page_id ORDER BY id DESC LIMIT 1) as last_sender_type,
                    (SELECT COUNT(*) FROM messages WHERE sender_id = s.sender_id AND page_id = s.page_id) as message_count
             FROM session_states s
-            WHERE s.page_id = ?
+            WHERE s.page_id = ? AND COALESCE(s.channel,'') <> 'preview'
             ORDER BY s.updated_at DESC
         """, (str(page_id),))
         rows = cursor.fetchall()
@@ -1973,7 +2008,8 @@ def mark_invoice_paid(
     ebarimt_lottery: str = "",
     ebarimt_qr: str = "",
     provider_payment_id: Optional[str] = None,
-    callback_verified: int = 0
+    callback_verified: int = 0,
+    require_transition: bool = False
 ) -> Optional[Dict[str, Any]]:
     """Нэхэмжлэхийг төлөгдсөн төлөвт оруулах ба И-Баримт олгох"""
     conn = get_connection()
@@ -1988,7 +2024,7 @@ def mark_invoice_paid(
                 ebarimt_qr = ?,
                 provider_payment_id = COALESCE(?, provider_payment_id),
                 callback_verified = CASE WHEN ? > 0 THEN ? ELSE COALESCE(callback_verified, 0) END
-            WHERE invoice_id = ?
+            WHERE invoice_id = ? AND status = 'PENDING'
         """, (
             paid_at,
             ebarimt_lottery,
@@ -1998,6 +2034,14 @@ def mark_invoice_paid(
             int(callback_verified),
             invoice_id,
         ))
+        transitioned = cursor.rowcount == 1
+        if transitioned and callback_verified and provider_payment_id:
+            cursor.execute("""INSERT INTO notification_locks (idempotency_key, channel)
+                              VALUES (?, 'qpay') ON CONFLICT (idempotency_key) DO NOTHING""",
+                           ("qpay_provider:" + str(provider_payment_id),))
+            if cursor.rowcount != 1:
+                conn.rollback()
+                return None
         conn.commit()
         # Phase 55 (F-55-1): released in a `finally`. An exception between
         # `get_connection()` and `conn.close()` used to leak this connection holding its
@@ -2007,6 +2051,8 @@ def mark_invoice_paid(
         # made the very next `save_page` raise `OperationalError`.
     finally:
         conn.close()
+    if require_transition and not transitioned:
+        return None
     return get_invoice(invoice_id)
 
 def list_invoices(page_id: Optional[str] = None, limit: int = 50, status: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -2083,8 +2129,12 @@ def get_fintech_summary(page_id: Optional[str] = None) -> Dict[str, Any]:
         params = (str(page_id),) if page_id else ()
         
         # Нийт төлөгдсөн дүн
-        cursor.execute(f"SELECT COALESCE(SUM(amount), 0), COUNT(id) FROM invoices{where_clause} {'AND' if page_id else 'WHERE'} status = 'PAID'", params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
+        cursor.execute(f"SELECT COALESCE(SUM(amount), 0), COUNT(id) FROM invoices{where_clause} {'AND' if page_id else 'WHERE'} status = 'PAID' AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_')", params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         paid_sum, paid_count = cursor.fetchone()
+        cursor.execute("""SELECT COUNT(*) FROM invoices WHERE status='PAID'
+                          AND TRIM(COALESCE(ebarimt_qr,'')) <> ''
+                          AND (? = '' OR page_id=?)""", (page_id or "", page_id or ""))
+        issued_count = cursor.fetchone()[0]
         
         # Хүлээгдэж буй нэхэмжлэхүүд
         cursor.execute(f"SELECT COALESCE(SUM(amount), 0), COUNT(id) FROM invoices{where_clause} {'AND' if page_id else 'WHERE'} status = 'PENDING'", params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
@@ -2096,9 +2146,9 @@ def get_fintech_summary(page_id: Optional[str] = None) -> Dict[str, Any]:
             (str(page_id), day_start, day_end) if page_id else (day_start, day_end)
         )
         today_where = (
-            " WHERE page_id = ? AND status = 'PAID' AND paid_at >= ? AND paid_at < ?"
+            " WHERE page_id = ? AND status = 'PAID' AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_') AND paid_at >= ? AND paid_at < ?"
             if page_id
-            else " WHERE status = 'PAID' AND paid_at >= ? AND paid_at < ?"
+            else " WHERE status = 'PAID' AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_') AND paid_at >= ? AND paid_at < ?"
         )
         cursor.execute(f"SELECT COALESCE(SUM(amount), 0), COUNT(id) FROM invoices{today_where}", today_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         today_sum, today_count = cursor.fetchone()
@@ -2111,6 +2161,7 @@ def get_fintech_summary(page_id: Optional[str] = None) -> Dict[str, Any]:
     return {
         "total_revenue": int(paid_sum or 0),
         "paid_count": int(paid_count or 0),
+        "issued_count": int(issued_count),
         "pending_revenue": int(pending_sum or 0),
         "pending_count": int(pending_count or 0),
         "today_revenue": int(today_sum or 0),
@@ -2423,7 +2474,7 @@ def get_daily_executive_metrics(page_id: Optional[str] = None, date_str: Optiona
 
         # 2. Чат харилцан ярианууд
         cursor.execute(
-            f"SELECT COUNT(DISTINCT sender_id) FROM messages WHERE created_at >= ? AND created_at < ?{p_cond}",  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
+            f"SELECT COUNT(DISTINCT sender_id) FROM messages WHERE COALESCE(channel,'') <> 'preview' AND created_at >= ? AND created_at < ?{p_cond}",  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
             tuple(p_params),
         )
         chats_count = cursor.fetchone()[0] or 0
@@ -2438,7 +2489,7 @@ def get_daily_executive_metrics(page_id: Optional[str] = None, date_str: Optiona
         # 4. QPay төлбөрүүд
         cursor.execute(
             f"SELECT COUNT(id), COALESCE(SUM(amount), 0) FROM invoices "  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
-            f"WHERE status = 'PAID' AND paid_at >= ? AND paid_at < ?{p_cond}",
+            f"WHERE status = 'PAID' AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_') AND paid_at >= ? AND paid_at < ?{p_cond}",
             tuple(p_params),
         )
         paid_count, paid_amount = cursor.fetchone()
@@ -2450,7 +2501,7 @@ def get_daily_executive_metrics(page_id: Optional[str] = None, date_str: Optiona
         pending_cargo_count, pending_cargo_amount = cursor.fetchone()
         
         # 6. Эскалаци / Хүнтэй ярих хүсэлт гаргасан
-        cursor.execute("SELECT COUNT(sender_id) FROM session_states WHERE is_human_takeover = 1" + (" AND page_id = ?" if page_id else ""), ((str(page_id),) if page_id else ()))  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
+        cursor.execute("SELECT COUNT(sender_id) FROM session_states WHERE COALESCE(channel,'') <> 'preview' AND is_human_takeover = 1" + (" AND page_id = ?" if page_id else ""), ((str(page_id),) if page_id else ()))  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         escalated_count = cursor.fetchone()[0] or 0
         
         # Phase 55 (F-55-1): released in a `finally`. A reader that raised leaked its
@@ -3334,10 +3385,12 @@ def get_roi_analytics(page_id: Optional[str] = None, seconds_per_reply: float = 
         p_where = " WHERE page_id = ?" if page_id else ""
         p_params = (str(page_id),) if page_id else ()
 
-        cursor.execute(f"SELECT COUNT(DISTINCT sender_id) FROM messages{p_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
+        contact_where = " WHERE COALESCE(channel,'') <> 'preview'" + (" AND page_id = ?" if page_id else "")
+        cursor.execute(f"SELECT COUNT(DISTINCT sender_id) FROM messages{contact_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         unique_contacts = int(cursor.fetchone()[0] or 0)
 
         msg_bot_where = " WHERE page_id = ? AND sender_type = 'bot'" if page_id else " WHERE sender_type = 'bot'"
+        msg_bot_where += " AND COALESCE(channel,'') <> 'preview' AND SUBSTR(sender_id,1,13) <> 'meta_comment_'"
         cursor.execute(f"SELECT COUNT(id) FROM messages{msg_bot_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         bot_messages = int(cursor.fetchone()[0] or 0)
 
@@ -3353,10 +3406,12 @@ def get_roi_analytics(page_id: Optional[str] = None, seconds_per_reply: float = 
         cursor.execute(f"SELECT COALESCE(SUM(clicks_count), 0) FROM tracked_links{p_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         link_clicks = int(cursor.fetchone()[0] or 0)
 
-        cursor.execute(f"SELECT COUNT(id) FROM invoices{p_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
+        invoice_where = " WHERE 1=1 AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_')" + (" AND page_id = ?" if page_id else "")
+        cursor.execute(f"SELECT COUNT(id) FROM invoices{invoice_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         invoices_created = int(cursor.fetchone()[0] or 0)
 
         paid_where = " WHERE page_id = ? AND status = 'PAID'" if page_id else " WHERE status = 'PAID'"
+        paid_where += " AND SUBSTR(COALESCE(provider_payment_id,''),1,10) NOT IN ('SIMULATED_', 'MOCK_QPAY_')"
         cursor.execute(f"SELECT COUNT(id), COALESCE(SUM(amount), 0) FROM invoices{paid_where}", p_params)  # nosec B608 - Phase 26: fragment is a literal-only conditional; every value is bound as a parameter
         paid_row = cursor.fetchone()
         invoices_paid = int(paid_row[0] or 0)
