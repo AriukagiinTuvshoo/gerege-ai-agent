@@ -74,7 +74,7 @@ PUBLISHED = security.PUBLIC_VERIFY_TOKEN_PLACEHOLDER
 OWNER_SECRET = security.PUBLIC_OWNER_COMMAND_SECRET
 
 TOKEN_REVISION = "0009_verify_token_default"
-HEAD = "0010_appointment_partial_slot"
+HEAD = "0011_self_service"
 PREVIOUS_HEAD = "0008_tenant_not_null"
 
 OWNER = "111111"
@@ -283,7 +283,10 @@ class TestB1Migration0009:
         assert head_revision() == HEAD
         source = _read("migrations/versions/0009_verify_token_default_cleared.py")
         appointment = _read("migrations/versions/0010_appointment_partial_slot.py")
-        assert f'revision = "{HEAD}"' in appointment
+        signup = _read("migrations/versions/0011_self_service.py")
+        assert f'revision = "{HEAD}"' in signup
+        assert 'down_revision = "0010_appointment_partial_slot"' in signup
+        assert 'revision = "0010_appointment_partial_slot"' in appointment
         assert f'down_revision = "{TOKEN_REVISION}"' in appointment
         assert f'revision = "{TOKEN_REVISION}"' in source
         assert f'down_revision = "{PREVIOUS_HEAD}"' in source
@@ -363,7 +366,11 @@ class TestB1Migration0009:
         assert minted != PUBLISHED, "a new row is still minted with the published token"
         assert rows_after == rows_before, "0009 moved data"
         assert objects_after == objects_before, "0009 lost an index or a trigger on pages"
-        assert children == children_before > 0, (
+        with sqlite3.connect(str(target)) as schema:
+            assert schema.execute("PRAGMA foreign_key_list(signup_workspaces)").fetchone()[2:7] == (
+                "pages", "page_id", "page_id", "NO ACTION", "CASCADE"
+            )
+        assert children_before > 0 and children == children_before + 1, (
             f"{children} tables reference pages after 0009, {children_before} before"
         )
         assert not violations and integrity == "ok" and audit_guard

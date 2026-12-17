@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Гэрэгэ AI · Байгууллагын тохиргоо</title>
+<style>
+:root{--ink:#1e2823;--green:#006249;--paper:#f7f6f0;--white:#fff;--line:#dcded6;--muted:#535f58;--mint:#e1f3e9;--red:#9e3217;--amber:#f7ca78}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1060px;padding:0 5vw 40px;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{padding:24px 0;border-bottom:1px solid var(--line)}
+header strong{font:700 25px Georgia,serif}
+header span{display:inline-block;background:var(--ink);color:var(--paper);padding:7px 13px;border-radius:13px;margin-right:10px}
+a{color:var(--green);font-weight:650;text-underline-offset:4px}
+header a{font-size:14px;padding:12px 0}
+main{display:grid;grid-template-columns:1fr 2fr;gap:5vw;align-items:start;margin-top:8vh}
+ol{padding:0;list-style:none;counter-reset:step}
+li{display:flex;align-items:center;gap:12px;color:var(--muted);padding:12px 0;font-size:15px}
+li:before{counter-increment:step;content:counter(step);border:1px solid var(--line);border-radius:50%;width:32px;text-align:center;line-height:32px;flex:none}
+li.done:before{content:"✓";background:var(--mint);color:var(--green)}
+li[aria-current]{color:var(--ink);font-weight:700}
+li[aria-current]:before{background:var(--green);color:var(--white)}
+article{min-width:0;background:var(--white);border:1px solid var(--line);border-radius:26px;padding:clamp(20px,4vw,46px)}
+h1{font:normal clamp(28px,3.5vw,40px)/1.14 Georgia,serif;margin:15px 0}
+small{display:block;font-weight:700;color:var(--green)}
+p{color:var(--muted);margin:12px 0 22px}
+label{display:block;margin:18px 0;font-weight:600}
+button,input,select,.action{font:inherit;display:block;border:1px solid var(--line);border-radius:12px;padding:13px;width:100%;min-height:48px;background:var(--white);color:var(--ink);margin:8px 0}
+input,select{font-weight:400}
+button,.action{cursor:pointer;font-weight:650;text-align:center;text-decoration:none}
+.primary{background:var(--green);color:var(--white);border-color:var(--green)}
+button:hover,.action:hover{border-color:var(--green);filter:brightness(.95)}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input[type=checkbox]{width:22px;min-height:22px;flex:none;margin:2px 0;accent-color:var(--green)}
+.check{display:flex;gap:12px;font-size:15px}
+#notice{color:var(--red);font-weight:600}
+#status{color:var(--green)}
+#status:empty,#notice:empty,[hidden]{display:none}
+#business{background:var(--mint);padding:10px 14px;border-radius:12px;margin-bottom:22px}
+footer{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;margin-top:24px}
+@media(max-width:740px){
+header{padding:12px 0}
+main{display:block;margin-top:18px}
+ol{display:flex;gap:6px;margin:0 0 20px}
+li{height:6px;flex:1;padding:0;background:var(--line);border-radius:4px;font-size:0}
+li:before{display:none}
+li.done,li[aria-current]{background:var(--green)}
+}
+</style>
+</head>
+<body>
+<header><strong><span>Г</span>Гэрэгэ AI</strong><a href="/" id="back">Салбарын нэвтрэлт ↗</a></header>
+<main>
+<ol aria-label="Тохиргооны үе шат">
+<li>Google бүртгэл</li><li>Байгууллага</li><li>Facebook хуудас</li><li>AI хариулт</li>
+</ol>
+<article>
+<div id="business" hidden></div>
+<small id="counter"></small>
+<h1 id="heading" tabindex="-1">Тохиргоог уншиж байна…</h1>
+<p id="notice" role="alert"></p>
+<p id="status" role="status"></p>
+<section hidden id="login">
+<p>Өөрийн байгууллагыг үүсгэж, Facebook хуудсаа холбоорой. Автомат хариултыг та өөрөө асаана.</p>
+<a class="action primary" id="google" href="/api/signup/google/start">Google-ээр үргэлжлүүлэх</a>
+<p id="noGoogle" hidden>Google нэвтрэлт одоогоор идэвхгүй байна. Дээрх холбоосоор салбарын эрхээрээ нэвтэрч болно.</p>
+</section>
+<form id="workspace" hidden>
+<p>Энэ нэр таны ажлын самбарт харагдана.</p>
+<label>Байгууллагын нэр<input id="name" autocomplete="organization" required minlength="2" maxlength="80" placeholder="Жишээ нь Аясгалант бэлэг"></label>
+<label>Үйл ажиллагааны чиглэл<select id="industry" required>
+<option value="">Чиглэлээ сонгоно уу</option><option value="shop">Дэлгүүр</option><option value="cargo">Карго</option><option value="beauty">Гоо сайхан</option><option value="restaurant">Хоолны газар</option><option value="education">Сургалт</option><option value="other">Бусад</option>
+</select></label>
+<button class="primary">Байгууллага үүсгэх</button>
+</form>
+<section id="facebook" hidden>
+<p>Facebook дээр зөвшөөрөл өгөөд удирдах эрхтэй хуудсаа сонгоно уу. Нууц үг, токен оруулах шаардлагагүй.</p>
+<form id="selection" hidden>
+<label>Холбох хуудас<select id="pages" required></select></label>
+<button class="primary">Сонгосон хуудсыг холбох</button>
+</form>
+<a id="meta" class="action primary" href="/api/signup/facebook/start">Facebook-ээр үргэлжлүүлэх</a>
+<p id="noMeta" hidden>Facebook холболт одоогоор идэвхгүй байна. Та мэдээллээ оруулж, чатаа турших боломжтой.</p>
+</section>
+<form id="activation" hidden>
+<p id="state"></p>
+<label id="consent" class="check"><input type="checkbox" id="accept">Үнэ, хүргэлт болон туршилтын хариултыг шалгасан. Бодит хэрэглэгчдэд AI-аар хариулахыг зөвшөөрч байна.</label>
+<button id="toggle" class="primary"></button>
+<a class="action" id="renew" href="/api/signup/facebook/start">Facebook эрхээ шинэчлэх</a>
+<p id="renewHint">Дахин холбоход AI түр зогсоно. Хариултаа шалгаад дахин асаана уу.</p>
+</form>
+<section id="guide" hidden>
+<p>Бизнесийн мэдээллээ нэг дор хуулж, задаргааг хадгалаад туршилтын утсаар үнэ, хүргэлтээ шалгаарай.</p>
+<a class="action" href="/?tab=knowledge">Бизнесийн мэдээлэл оруулах →</a>
+<a class="action" href="/?tab=simulator">Чат турших →</a>
+</section>
+<button id="retry" hidden>Төлөв дахин шалгах</button>
+<footer><a href="/privacy">Нууцлал</a><a href="/terms">Үйлчилгээний нөхцөл</a></footer>
+</article>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+let busy = false, active = false;
+async function api(path, payload) {
+  const response = await fetch('/api/signup/' + path, {
+    cache:'no-store', signal:AbortSignal.timeout(20000),
+    ...(payload ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)} : {})
+  });
+  if (!response.ok) {
+    const message = {
+      401:'Нэвтрэх хугацаа дууслаа. Google-ээр дахин нэвтэрнэ үү.',
+      403:'Энэ үйлдлийг хийх эрхгүй байна. Бүртгэлээ шалгана уу.',
+      409:'Энэ байгууллага эсвэл хуудас аль хэдийн бүртгэлтэй байна. Төлвөө дахин шалгаарай.',
+      429:'Түр хүлээгээд дахин оролдоно уу.',
+      422:'Оруулсан мэдээллээ шалгаад дахин оролдоно уу.'
+    }[response.status];
+    throw new Error(message || 'Хүсэлтийг баталгаажуулж чадсангүй. Холболт болон төлвөө шалгана уу.');
+  }
+  return response.json();
+}
+async function run(action) {
+  if (busy) return;
+  busy = true;
+  el('notice').textContent = '';
+  el('status').textContent = 'Түр хүлээнэ үү…';
+  document.querySelectorAll('button').forEach(button=>button.disabled=true);
+  try {
+    await action();
+    el('retry').hidden=true;
+  } catch (error) {
+    el('notice').textContent = error.constructor === Error ? error.message : 'Холболтоо шалгаад дахин оролдоно уу.';
+    if (el('heading').textContent.endsWith('…')) el('heading').textContent='Тохиргоо уншигдсангүй';
+    el('retry').hidden=false;
+  } finally {
+    busy=false;
+    el('status').textContent='';
+    document.querySelectorAll('button').forEach(button=>button.disabled=false);
+  }
+}
+async function render() {
+  const s = await api('me');
+  const renewing = s.facebook_id && s.facebook_enabled && query.get('step')==='facebook' && !query.has('error');
+  const step = !s.signed_in ? 0 : !s.workspace_id ? 1 : (!s.facebook_id || renewing) ? 2 : 3;
+  active = Boolean(s.active);
+  ['login','workspace','facebook','activation'].forEach((id,i)=>el(id).hidden=i!==step);
+  document.querySelectorAll('li').forEach((li,i)=>{
+    li.classList.toggle('done',i<step);
+    if(i===step) li.setAttribute('aria-current','step');
+    else li.removeAttribute('aria-current');
+  });
+  el('counter').textContent = 'АЛХАМ ' + (step+1) + ' / 4';
+  el('heading').textContent = ['Бизнесээ Гэрэгэтэй холбоё','Байгууллага үүсгэх','Facebook хуудас холбох',active?'AI хариулт асаалттай':'AI хариултыг асаах уу?'][step];
+  el('heading').focus();
+  el('google').hidden=!s.google_enabled;
+  el('noGoogle').hidden=!!s.google_enabled;
+  el('guide').hidden=el('business').hidden=step<2;
+  el('business').textContent=s.workspace_name || '';
+  el('back').textContent=step>=2?'Ажлын самбар ↗':'Салбарын нэвтрэлт ↗';
+  el('meta').hidden=!s.facebook_enabled;
+  el('noMeta').hidden=!!s.facebook_enabled;
+  el('selection').hidden=true;
+  if(step===2 && s.facebook_enabled && !query.has('error') && query.get('step')==='facebook'){
+    const result = await api('facebook/pages');
+    const pages = result.pages.filter(page=>!s.facebook_id || page.id===s.facebook_id);
+    if(renewing && !pages.length){
+      query.delete('step');
+      history.replaceState(null,'','/signup');
+      await render();
+      throw new Error('Холбосон хуудас олдсонгүй. Facebook дээр удирдах эрхээ шалгана уу.');
+    }
+    if(!pages.length) throw new Error('Сонгох хуудас олдсонгүй. Facebook-ийн удирдах эрхээ шалгаад дахин холбоно уу.');
+    el('pages').replaceChildren(new Option('Хуудас сонгох',''));
+    for(const page of pages) el('pages').add(new Option(page.name+' · '+page.id,page.id));
+    el('selection').hidden=false;
+    el('meta').textContent='Facebook эрхээ дахин сонгох';
+    el('meta').classList.remove('primary');
+  }
+  if(step===3){
+    el('state').textContent='Холбогдсон хуудасны дугаар — '+s.facebook_id;
+    el('renew').hidden=el('renewHint').hidden=!s.facebook_enabled;
+    el('consent').hidden=active;
+    el('accept').checked=false;
+    el('accept').required=!active;
+    el('toggle').textContent=active?'AI хариултыг зогсоох':'AI хариултыг асаах';
+  }
+  if(query.has('error')){
+    el('notice').textContent=query.get('error')==='google'?'Google нэвтрэлт дууссангүй. Дахин оролдоно уу.':'Facebook холболт дууссангүй. Эрхээ шалгаад дахин оролдоно уу.';
+    query.delete('error'); query.delete('step');
+    query.delete('step');
+    history.replaceState(null,'','/signup');
+  }
+}
+function submit(id,path,data){
+  el(id).onsubmit = event=>{
+    event.preventDefault();
+    run(async()=>{
+      await api(path,data());
+      el(id).hidden=true;
+      history.replaceState(null,'','/signup');
+      query.delete('step');
+      await render();
+    });
+  };
+}
+submit('workspace','workspace',()=>{
+  const name=el('name').value.trim();
+  if(name.length<2) throw new Error('Байгууллагын нэр дор хаяж хоёр тэмдэгттэй байна.');
+  return {name,industry:el('industry').value};
+});
+submit('selection','facebook/connect',()=>({page_id:el('pages').value}));
+submit('activation','activate',()=>({active:!active}));
+el('retry').onclick=()=>run(render);
+window.addEventListener('pageshow',event=>{if(event.persisted) location.reload()});
+run(render);
+</script>
+</body>
+</html>

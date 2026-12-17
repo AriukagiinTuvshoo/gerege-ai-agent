@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 import database
 from core.channel_settings import channel_env
+from core import signup_store
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"), override=False)
 logger = logging.getLogger("retention_service")
@@ -67,7 +68,11 @@ async def dispatch_channel_message(
         if not token:
             return False
         graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
-        url = f"https://graph.facebook.com/{graph_ver}/me/messages"
+        destination = signup_store.resolve_outbound(page_id)
+        if not destination:
+            return False
+        endpoint = destination if destination != page_id else "me"
+        url = f"https://graph.facebook.com/{graph_ver}/{endpoint}/messages"
         payload = {
             "recipient": {"id": raw_meta_id},
             "messaging_type": "RESPONSE",

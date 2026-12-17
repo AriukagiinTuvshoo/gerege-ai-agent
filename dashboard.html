@@ -747,6 +747,7 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <a data-owner-setup href="/signup" class="hidden btn-action-emerald inline-block rounded-xl px-4 py-3 text-sm font-semibold">Facebook холболт ба AI хариулт →</a>
               <button onclick="switchTab('settings')" class="btn-action-emerald px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2">
                 <i class="fa-brands fa-facebook text-xs"></i>
                 <span>⚡ FB Page Холбох</span>
@@ -2325,6 +2326,7 @@
 
     <!-- ==================== TAB 6: KNOWLEDGE BASE ==================== -->
     <div id="tab-knowledge" class="tab-content hidden max-w-4xl mx-auto space-y-6">
+      <a data-owner-setup href="/signup" class="hidden btn-action-emerald inline-block rounded-xl px-4 py-3 text-sm font-semibold">Facebook холболт ба AI хариулт →</a>
       <!-- 1-Click AI Auto-Onboarding Card -->
       <div class="glass-card rounded-3xl p-6 border border-emerald-200/80 bg-gradient-to-br from-emerald-50/60 to-white space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3268,7 +3270,7 @@
 
   <!-- ==================== MODAL: AUTHENTICATION LOGIN OVERLAY ==================== -->
   <div id="auth-modal" class="fixed inset-0 z-50 bg-stone-950/55 backdrop-blur-lg hidden flex items-center justify-center p-4">
-    <div class="liquid-modal max-w-md w-full rounded-[28px] p-8 sm:p-9 space-y-6 relative overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div class="liquid-modal max-w-md w-full rounded-[28px] p-8 sm:p-9 space-y-6 relative max-h-[90dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
       <div class="absolute -top-20 -right-20 w-44 h-44 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
       <div class="absolute -bottom-20 -left-20 w-44 h-44 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
       
@@ -3286,6 +3288,9 @@
           <p class="text-xs text-stone-600">Байгууллагын нэвтрэх нэр болон нууц үгээ оруулна уу</p>
         </div>
 
+        <a href="/signup" class="flex justify-center items-center gap-2 text-sm font-semibold rounded-xl min-h-[46px] border border-stone-300 bg-white hover:bg-stone-50 text-stone-900">
+          <i class="fa-brands fa-google text-emerald-800"></i> Google-ээр нэвтрэх / Бүртгүүлэх
+        </a>
         <form id="form-login-client" onsubmit="handleClientLoginSubmit(event)" class="space-y-4 text-xs">
           <div>
             <label class="text-stone-800 block mb-1.5 font-semibold">Салбарын нэр эсвэл нэвтрэх код:</label>
@@ -5526,8 +5531,15 @@
         }
         document.getElementById('auth-modal').classList.add('hidden');
         const requestedTab = urlParams.get('tab');
-        if (isAdmin() && requestedTab && canOpenTab(requestedTab)) switchTab(requestedTab);
+        if (requestedTab && (isAdmin() || ['knowledge', 'simulator'].includes(requestedTab)) && canOpenTab(requestedTab)) switchTab(requestedTab);
         await loadLeads();
+        if (!isAdmin()) {
+          fetch('/api/signup/me', {cache: 'no-store'}).then(res => res.ok ? res.json() : null).then(owner => {
+            if (owner?.signed_in && owner.workspace_id === currentUser?.page_id) {
+              document.querySelectorAll('[data-owner-setup]').forEach(link => link.classList.remove('hidden'));
+            }
+          }).catch(() => showToast('Холболтын төлөв уншигдсангүй.', 'error'));
+        }
         await loadKnowledge();
         if (currentUser.role === 'client') {
           loadClientApiQuota();

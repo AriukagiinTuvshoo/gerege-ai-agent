@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 import database
 from core.channel_settings import channel_env
+from core import signup_store
 import n8n_bridge
 from core import security as core_security
 
@@ -361,10 +362,14 @@ async def inbound_n8n_action(payload: N8nActionRequest, request: Request):
             raise HTTPException(status_code=404, detail="Энэ салбарын чат олдсонгүй.")
         if not page_token:
             raise HTTPException(status_code=400, detail="Энэ салбарт Facebook Page Token холбогдоогүй байна.")
+        destination = signup_store.resolve_outbound(branch_id)
+        if not destination:
+            raise HTTPException(status_code=409, detail="Facebook холболт идэвхгүй байна.")
+        endpoint = destination if destination != branch_id else "me"
         graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
         async with httpx.AsyncClient(timeout=10.0) as client:
             fb_res = await client.post(
-                f"https://graph.facebook.com/{graph_ver}/me/messages",
+                f"https://graph.facebook.com/{graph_ver}/{endpoint}/messages",
                 headers={"Authorization": f"Bearer {page_token}"},
                 json={
                     "recipient": {"id": recipient_id},

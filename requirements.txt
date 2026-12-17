@@ -21,3 +21,5 @@ cryptography>=42.0.0,<56.0.0
 # than installed inline in the step, so a local run and CI agree.
 PyYAML>=6.0,<7.0
 pypdf>=5.0.0,<8.0.0
+google-auth>=2.30.0,<3.0.0
+requests>=2.32.0,<3.0.0

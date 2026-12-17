@@ -25,6 +25,7 @@ import httpx
 
 import database
 from core.channel_settings import channel_env
+from core import signup_store
 import agent
 import knowledge_base
 import sheets_service
@@ -171,6 +172,8 @@ app = FastAPI(
     default_response_class=SafeJSONResponse,
 )
 
+from routers import signup as signup_router
+app.include_router(signup_router.router)
 app.include_router(system_router.router)
 app.include_router(automation_router.router)
 app.include_router(office_router.router)
@@ -191,6 +194,9 @@ async def telemetry_and_error_tracking_middleware(request: Request, call_next):
         # so the two cannot drift apart.
         for header, value in core_security.build_security_headers().items():
             resp.headers[header] = value
+        if request.url.path.startswith("/api/signup/"):
+            resp.headers["Referrer-Policy"] = "no-referrer"
+            resp.headers["Cache-Control"] = "no-store"
         return resp
     except Exception as exc:
         dur = (time.perf_counter() - t0) * 1000.0
@@ -308,6 +314,9 @@ async def send_meta_message(
     """Facebook Messenger / Instagram Direct руу тухайн хуудасны токеноор хариу илгээх"""
     # Strict multi-tenant isolation: when page_id is specified, NEVER silently fall back
     # to another page's global META_PAGE_ACCESS_TOKEN env var.
+    destination = signup_store.resolve_outbound(page_id) if page_id else None
+    if page_id and not destination:
+        return False
     token = (page_token or "").strip()
     if not token and not page_id:
         token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip()
@@ -320,7 +329,8 @@ async def send_meta_message(
         )
         return False
     graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
-    url = f"https://graph.facebook.com/{graph_ver}/me/messages"
+    endpoint = destination if destination and destination != page_id else "me"
+    url = f"https://graph.facebook.com/{graph_ver}/{endpoint}/messages"
     payload = {
         "recipient": {"id": recipient_id},
         "messaging_type": "RESPONSE",
@@ -580,7 +590,7 @@ async def auth_me(request: Request):
 
     return JSONResponse({
         "authenticated": True,
-        "token": user.get("session_token"),
+        "token": None if str(user.get("page_id") or "").startswith("org_") else user.get("session_token"),
         "role": user.get("role"),
         "page_id": user.get("page_id"),
         "page_name": page_data.get("name") if page_data else "👑 Супер Админ",
@@ -594,6 +604,9 @@ async def auth_logout(request: Request, response: Response):
         database.revoke_session(token)
         database.delete_session(token)
     response.delete_cookie("session_token")
+    if signup_store.enabled():
+        signup_store.take_ticket("registration", request.cookies.get(signup_router.PENDING))
+        signup_router.cookie(response, signup_router.PENDING, "", 0)
     return {"success": True, "message": "Амжилттай гарлаа"}
 
 # -------------------------------------------------------------
@@ -680,6 +693,12 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                 if not target_page_id:
                     logger.warning("Meta webhook messaging event missing recipient/entry page_id; ignoring")
                     _safe_webhook_audit("meta_webhook_missing_page_id", {"event": "messaging"})
+                    continue
+                # Signed deliveries must agree on the owning Page before resolving its workspace.
+                if entry_page_id and str(entry_page_id).strip() != target_page_id:
+                    continue
+                target_page_id = signup_store.resolve_inbound(target_page_id)
+                if not target_page_id:
                     continue
                 page_obj = database.get_page(target_page_id)
 
@@ -817,6 +836,9 @@ async def meta_webhook_events(request: Request, background_tasks: BackgroundTask
                         logger.warning("Meta webhook comment event missing entry page_id; ignoring")
                         _safe_webhook_audit("meta_webhook_missing_page_id", {"event": field})
                         continue
+                    target_page_id = signup_store.resolve_inbound(target_page_id)
+                    if not target_page_id:
+                        continue
                     page_obj = database.get_page(target_page_id)
                     if not page_obj:
                         logger.warning(
@@ -884,7 +906,8 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
 
     if not comment_id or not comment_text:
         return None
-    if from_id and from_id == str(target_page_id):
+    destination = signup_store.resolve_outbound(target_page_id)
+    if not destination or (from_id and from_id == destination):
         return None
 
     if not database.claim_notification_lock(
@@ -901,6 +924,8 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
     if not matched:
         return None
 
+    graph_ver = os.getenv("META_GRAPH_API_VERSION", "v22.0")
+    endpoint = destination if destination != target_page_id else "me"
     token = page_token or channel_env(target_page_id, "META_PAGE_ACCESS_TOKEN")
     if not token:
         return None
@@ -909,7 +934,7 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
         if public_reply:
             try:
                 public_result = await client.post(
-                    f"https://graph.facebook.com/v19.0/{comment_id}/{reply_edge}",
+                    f"https://graph.facebook.com/{graph_ver}/{comment_id}/{reply_edge}",
                     headers={"Authorization": f"Bearer {token}"},
                     json={"message": public_reply},
                 )
@@ -937,7 +962,7 @@ async def process_meta_comment_event(target_page_id: str, change: Dict[str, Any]
 
         try:
             dm_result = await client.post(
-                "https://graph.facebook.com/v19.0/me/messages",
+                f"https://graph.facebook.com/{graph_ver}/{endpoint}/messages",
                 headers={"Authorization": f"Bearer {token}"},
                 json={"recipient": {"comment_id": comment_id}, "message": dm_payload},
             )
@@ -1343,6 +1368,11 @@ async def create_or_update_page(payload: Dict[str, Any], request: Request):
 
     if not page_id or not name:
         return JSONResponse({"error": "Page ID болон Нэр шаардлагатай"}, status_code=400)
+
+    if signup_store.is_reserved(page_id) or (
+        page_id.startswith("org_") and str(payload.get("page_access_token") or "").strip()
+    ):
+        raise HTTPException(status_code=409, detail="Facebook хуудсыг байгууллагын холболтоор удирдана уу.")
 
     # Phase 49 (F-49-4). This endpoint is an upsert, but it read every column with a
     # literal default -- `payload.get("category", "general")`,

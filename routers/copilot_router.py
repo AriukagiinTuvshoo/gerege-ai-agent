@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 import agent
 import database
+from core import signup_store
 from core import ai_readiness, security as core_security
 
 logger = logging.getLogger("routers.copilot")
@@ -465,7 +466,7 @@ async def connect_facebook_page(
 ):
     """1-товшилтоор FB Page бүртгэх + Page Token хадгалах + Webhook subscribe + Мастер Бот бэлдэх."""
     token_input = (payload.access_token or "").strip()
-    resolved_page_id = database.sanitize_page_id(payload.page_id or "")
+    resolved_page_id = database.sanitize_page_id(payload.page_id) if payload.page_id else ""
     resolved_name = (payload.name or "").strip()
     resolved_about = (payload.business_brief or "").strip()
     resolved_page_token = token_input
@@ -498,6 +499,8 @@ async def connect_facebook_page(
                     chosen = None
                     if resolved_page_id:
                         chosen = next((a for a in accounts if str(a.get("id")) == resolved_page_id), None)
+                    if resolved_page_id and not chosen:
+                        raise HTTPException(status_code=403, detail="Сонгосон хуудсыг удирдах эрх олдсонгүй.")
                     if not chosen:
                         chosen = accounts[0]
                     resolved_page_id = database.sanitize_page_id(str(chosen.get("id") or ""))
@@ -506,10 +509,14 @@ async def connect_facebook_page(
                     if chosen.get("access_token"):
                         resolved_page_token = str(chosen["access_token"])
                 else:
-                    resolved_page_id = resolved_page_id or database.sanitize_page_id(str(me_data.get("id") or ""))
+                    if not me_data.get("id") or (resolved_page_id and resolved_page_id != str(me_data["id"])):
+                        raise HTTPException(status_code=403, detail="Хуудасны дугаар тохирохгүй байна.")
+                    resolved_page_id = database.sanitize_page_id(str(me_data["id"]))
                     resolved_name = resolved_name or str(me_data.get("name") or "Facebook Page")
                     resolved_about = resolved_about or str(me_data.get("about") or "")
 
+                if resolved_page_id.startswith("org_") or signup_store.is_reserved(resolved_page_id):
+                    raise HTTPException(status_code=409, detail="Хуудас байгууллагын холболттой байна.")
                 if payload.subscribe_webhook and resolved_page_id and resolved_page_token:
                     sub_res = await client.post(
                         f"{_GRAPH_BASE}/{resolved_page_id}/subscribed_apps",
@@ -533,6 +540,8 @@ async def connect_facebook_page(
 
     if not resolved_page_id:
         raise HTTPException(status_code=400, detail="Page ID тодорхойлогдсонгүй.")
+    if resolved_page_id.startswith("org_") or signup_store.is_reserved(resolved_page_id):
+        raise HTTPException(status_code=409, detail="Хуудас байгууллагын холболттой байна.")
     resolved_name = resolved_name or f"FB Хуудас ({resolved_page_id})"
 
     existing = database.get_page(resolved_page_id) or {}

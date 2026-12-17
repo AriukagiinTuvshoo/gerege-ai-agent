@@ -469,3 +469,17 @@ class TrackedLinkModel(Base):
     __table_args__ = (
         Index("idx_tracked_links_code", "code"),
     )
+
+class SignupWorkspace(Base):
+    __tablename__ = "signup_workspaces"
+    page_id = Column(String(128), PageFK(), primary_key=True)
+    google_subject = Column(String(64), nullable=False, unique=True)
+    facebook_id = Column(String(32), unique=True)
+    active = Column(Integer, nullable=False, server_default="0")
+
+
+class SignupTicket(Base):
+    __tablename__ = "signup_tickets"
+    digest = Column(String(64), primary_key=True)
+    payload = Column(Text, nullable=False)
+    expires = Column(Integer, nullable=False)
