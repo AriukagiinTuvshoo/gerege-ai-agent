@@ -57,10 +57,30 @@ def encrypt_secret(value: Optional[str], *, force: bool = False) -> str:
     return f"{ENC_PREFIX}{token}"
 
 
+SIGNUP_PREFIX = "enc:signup:v1:"
+
+
+def _signup_cipher():
+    key = os.getenv("SIGNUP_ENCRYPTION_KEY", "").strip()
+    if len(key) < 32:
+        raise RuntimeError("Missing signup encryption key")
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()))
+
+
+def encrypt_signup(value: str) -> str:
+    """Independent key domain for OAuth state and self-service Page tokens."""
+    return SIGNUP_PREFIX + _signup_cipher().encrypt(value.encode()).decode("ascii")
+
+
 def decrypt_secret(value: Optional[str]) -> str:
     if not value:
         return ""
     text = str(value)
+    if text.startswith(SIGNUP_PREFIX):
+        try:
+            return _signup_cipher().decrypt(text[len(SIGNUP_PREFIX):].encode("ascii")).decode()
+        except (InvalidToken, RuntimeError, UnicodeError):
+            return ""
     if not text.startswith(ENC_PREFIX):
         return text
     token = text[len(ENC_PREFIX) :].encode("ascii")

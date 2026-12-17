@@ -18,7 +18,7 @@ def flow(monkeypatch):
     for key, value in {
         "SELF_SERVICE_ENABLED": "1", "META_APP_ID": "12", "META_LOGIN_CONFIG_ID": "99",
         "PUBLIC_BASE_URL": "https://example.org", "META_APP_SECRET": "test-secret",
-        "META_VERIFY_TOKEN": "testing-secure-verification-token", "DB_FIELD_ENCRYPTION_KEY": "fixture" * 6,
+        "META_VERIFY_TOKEN": "testing-secure-verification-token", "SIGNUP_ENCRYPTION_KEY": "fixture" * 6,
     }.items():
         monkeypatch.setenv(key, value)
     tickets = {}

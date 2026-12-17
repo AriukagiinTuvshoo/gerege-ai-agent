@@ -1371,7 +1371,10 @@ def save_page(
     if "•" in (verify_token or "") or "****" in (verify_token or ""):
         verify_token = ""
     from core.field_crypto import encrypt_secret
-    if page_access_token:
+    if clean_id.startswith("org_"):
+        # Only bind_facebook may replace a self-service credential. Preserve it on catalog edits.
+        page_access_token = ""
+    elif page_access_token:
         page_access_token = encrypt_secret(page_access_token)
     if gemini_api_key:
         gemini_api_key = encrypt_secret(gemini_api_key)

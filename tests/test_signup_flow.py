@@ -19,7 +19,7 @@ def browser(monkeypatch, tmp_path):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("VERCEL", raising=False)
     for key, value in dict(PUBLIC_BASE_URL=BASE, SELF_SERVICE_ENABLED="1",
-                           DB_FIELD_ENCRYPTION_KEY="test-only" * 5, GOOGLE_CLIENT_ID="client",
+                           SIGNUP_ENCRYPTION_KEY="test-only" * 5, GOOGLE_CLIENT_ID="client",
                            GOOGLE_CLIENT_SECRET="dummy").items():
         monkeypatch.setenv(key, value)
     database.init_db()
@@ -74,8 +74,14 @@ def test_two_google_owners(browser, monkeypatch):
         store.bind_facebook(b, "4321", "different")
     with store.transaction() as cur:
         cur.execute("SELECT page_access_token FROM pages WHERE page_id=?", (a,))
-        assert cur.fetchone()[0].startswith("enc:v1:")
+        assert cur.fetchone()[0].startswith("enc:signup:v1:")
+    database.save_page(page_id=a, name="Alpha", page_access_token="ignored")
     assert database.get_page(a)["page_access_token"] == "test-page-secret"
+    with monkeypatch.context() as keys:
+        keys.setenv("DB_FIELD_ENCRYPTION_KEY", "different-legacy-key")
+        assert database.get_page(a)["page_access_token"] == "test-page-secret"
+        keys.delenv("SIGNUP_ENCRYPTION_KEY")
+        assert not database.get_page(a)["page_access_token"]
     assert browser.post(PATH + "activate", json={"active": True, "page_id": a}).status_code == 422
     google(browser, monkeypatch, "Alpha")
     assert browser.get(PATH + "me").json()["workspace_id"] == a
@@ -95,7 +101,7 @@ def test_google_browser_binding_and_disabled(browser, monkeypatch):
     monkeypatch.setattr(signup, "verify_code", lambda *a: pytest.fail("browser mismatch"))
     failed = browser.get(PATH + "google/callback", params={"code": "fake", "state": state})
     assert "error=google" in failed.headers["location"]
-    monkeypatch.delenv("DB_FIELD_ENCRYPTION_KEY")
+    monkeypatch.delenv("SIGNUP_ENCRYPTION_KEY")
     assert browser.get(PATH + "google/start").status_code == 503
     assert browser.post(PATH + "workspace", json={"name": "Test", "industry": "shop"}).status_code == 403
 

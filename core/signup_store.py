@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException
 import database
-from core.field_crypto import encrypt_secret, decrypt_secret
+from core.field_crypto import encrypt_signup, decrypt_secret
 
 
 @contextmanager
@@ -32,7 +32,7 @@ def enabled():
     url = urlsplit(base_url())
     return bool(os.getenv("SELF_SERVICE_ENABLED") == "1" and url.scheme == "https"
                 and url.hostname and not (url.username or url.password or url.path or url.query or url.fragment)
-                and len(os.getenv("DB_FIELD_ENCRYPTION_KEY", "").strip()) >= 32
+                and len(os.getenv("SIGNUP_ENCRYPTION_KEY", "").strip()) >= 32
                 and not database._is_vercel_ephemeral_sqlite())
 
 
@@ -51,7 +51,7 @@ def put_ticket(kind, data, ttl, *, token=None):
     with transaction() as cur:
         cur.execute("DELETE FROM signup_tickets WHERE expires <= ?", (now,))
         cur.execute("INSERT INTO signup_tickets (digest,payload,expires) VALUES (?,?,?)",
-                    (digest(kind + ":" + token), encrypt_secret(json.dumps(data), force=True), now + ttl))
+                    (digest(kind + ":" + token), encrypt_signup(json.dumps(data)), now + ttl))
     return token
 
 
@@ -166,7 +166,7 @@ def bind_facebook(workspace_id, facebook_id, page_token):
             if cur.rowcount != 1:
                 raise ValueError("unavailable")
             cur.execute("UPDATE pages SET page_access_token=? WHERE page_id=? AND is_active=1",
-                        (encrypt_secret(page_token, force=True), workspace_id))
+                        (encrypt_signup(page_token), workspace_id))
             if cur.rowcount != 1:
                 raise ValueError("inactive")
     except Exception as exc:

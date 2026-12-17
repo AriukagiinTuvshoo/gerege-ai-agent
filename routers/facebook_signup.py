@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from core import signup_store as store
-from core.field_crypto import decrypt_secret, encrypt_secret
+from core.field_crypto import decrypt_secret, encrypt_signup
 from core.security import meta_verify_token_is_usable
 
 PREFIX = "/api/signup/facebook"
@@ -119,7 +119,7 @@ async def _accounts(client, code):
                 continue
             if "MANAGE" not in (page.get("tasks") or []) or not page.get("access_token"):
                 continue
-            choices[pid] = {"name": str(page.get("name") or pid), "token": encrypt_secret(_token(page), force=True)}
+            choices[pid] = {"name": str(page.get("name") or pid), "token": encrypt_signup(_token(page))}
         paging = batch.get("paging") or {}
         if not paging.get("next"):
             break
