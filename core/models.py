@@ -500,3 +500,22 @@ class OrderInvoice(Base):
     lead_id = Column(Integer, ForeignKey("registrations.id", ondelete="CASCADE"), primary_key=True)
     page_id = Column(String(128), nullable=False)
     invoice_id = Column(String(96), unique=True, nullable=False)
+
+
+class PlanInvoice(Base):
+    __tablename__ = "plan_invoices"
+    reference = Column(String(40), primary_key=True)
+    page_id = Column(String(128), ForeignKey("signup_workspaces.page_id", ondelete="SET NULL"), nullable=True)
+    pending_owner = Column(String(128), unique=True)
+    plan = Column(String(16), nullable=False)
+    amount = Column(Integer, nullable=False)
+    state = Column(String(16), nullable=False)
+    created = Column(BigInteger, nullable=False)
+    starts = Column(BigInteger)
+    ends = Column(BigInteger)
+    auto_invoice = Column(Integer, nullable=False)
+    provider_invoice = Column(String(128), unique=True)
+    provider_payment = Column(String(128), unique=True)
+    checkout = Column(Text)
+    refund_requested = Column(BigInteger)
+    __table_args__ = (Index("ix_plan_expiry", "page_id", "ends"),)

@@ -95,6 +95,7 @@ li.done,li[aria-current]{background:var(--green)}
 <section id="guide" hidden>
 <p>Бизнесийн мэдээллээ нэг дор хуулж, задаргааг хадгалаад туршилтын утсаар үнэ, хүргэлтээ шалгаарай.</p>
 <a class="action" href="/?tab=knowledge">Бизнесийн мэдээлэл оруулах →</a>
+<a class="action" href="/billing">Багц, хэрэглээ, QPay сунгалт →</a>
 <a class="action" href="/?tab=simulator">Чат турших →</a>
 </section>
 <button id="retry" hidden>Төлөв дахин шалгах</button>
@@ -175,7 +176,7 @@ async function render() {
     }
     if(!pages.length) throw new Error('Сонгох хуудас олдсонгүй. Facebook-ийн удирдах эрхээ шалгаад дахин холбоно уу.');
     el('pages').replaceChildren(new Option('Хуудас сонгох',''));
-    for(const page of pages) el('pages').add(new Option(page.name+' · '+page.id,page.id));
+    for(const page of pages) el('pages').add(new Option([page.name,page.category,page.id].filter(Boolean).join(' · '),page.id));
     el('selection').hidden=false;
     el('meta').textContent='Facebook эрхээ дахин сонгох';
     el('meta').classList.remove('primary');

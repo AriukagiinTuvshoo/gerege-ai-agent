@@ -14,8 +14,17 @@ from core.signup_store import transaction
 LIMITS = {"free": 100, "plus": 1500, "pro": 6000, "ultra": 15000}
 
 
+def allocation(page_id):
+    from core.subscriptions import entitlement
+    active = entitlement(page_id)
+    if active:
+        return active[0], active[1] or period()
+    configured = json.loads(os.getenv("REPLY_PLANS_JSON") or "{}")
+    return configured.get(str(page_id), "unmetered"), period()
+
+
 def plan_for(page_id):
-    return json.loads(os.getenv("REPLY_PLANS_JSON") or "{}").get(str(page_id), "unmetered")
+    return allocation(page_id)[0]
 
 
 def period():
@@ -23,9 +32,8 @@ def period():
 
 
 def status(page_id):
-    plan = plan_for(page_id)
+    plan, month = allocation(page_id)
     limit = LIMITS.get(plan)
-    month = period()
     used = 0
     if limit:
         with transaction() as cur:
@@ -33,12 +41,12 @@ def status(page_id):
                         (page_id, month))
             used = cur.fetchone()[0]
     warning = next((w for w in (100, 95, 80) if limit and used * 100 >= w * limit), 0)
-    return dict(plan=plan, month=month, used=used, limit=limit, warning=warning)
+    return dict(plan=plan, month=month if '-' in month else '30 хоног', used=used, limit=limit, warning=warning)
 
 
-def reserve(page_id, channel, event, limit):
+def reserve(page_id, channel, event, limit, cycle=None):
     key = hashlib.sha256(f"{channel}:{event}".encode()).hexdigest()
-    month, now = period(), int(time.time())
+    month, now = cycle or period(), int(time.time())
     with transaction() as cur:
         # PostgreSQL serializes by page. SQLite takes a write lock at DELETE.
         if is_postgres():
@@ -64,10 +72,11 @@ def finish(ticket, sent):
 
 def process(handler, event, **kwargs):
     page_id = kwargs["page_id"]
-    limit = LIMITS.get(plan_for(page_id))
+    plan, cycle = allocation(page_id)
+    limit = LIMITS.get(plan)
     if not limit:
         return handler(**kwargs)
-    ticket = reserve(page_id, kwargs["channel"], event if event is not None else uuid.uuid4(), limit)
+    ticket = reserve(page_id, kwargs["channel"], event if event is not None else uuid.uuid4(), limit, cycle)
     if ticket == "duplicate":
         return {}
     if ticket == "full":

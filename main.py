@@ -174,6 +174,8 @@ app = FastAPI(
 )
 
 from routers import signup as signup_router
+from routers import billing
+app.include_router(billing.router)
 app.include_router(signup_router.router)
 app.include_router(system_router.router)
 app.include_router(automation_router.router)
@@ -4404,61 +4406,12 @@ async def serve_dashboard():
         return f.read()
 
 @app.get("/privacy", response_class=HTMLResponse)
-async def serve_privacy_policy():
-    return """<!DOCTYPE html>
-<html lang="mn">
-<head>
-  <meta charset="UTF-8">
-  <title>Нууцлалын Бодлого — Гэрэгэ</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-[#0a0a0c] text-[#ece8e1] min-h-screen p-6 md:p-12 font-sans">
-  <div class="max-w-3xl mx-auto space-y-6 bg-[#121316] p-8 rounded-2xl border border-white/10">
-    <h1 class="text-3xl font-bold text-white">Нууцлалын Бодлого (Privacy Policy)</h1>
-    <p class="text-xs text-stone-400">Сүүлд шинэчлэгдсэн: 2026-11-11</p>
-    
-    <div class="space-y-4 text-sm text-stone-300 leading-relaxed">
-      <h2 class="text-lg font-semibold text-white">1. Ерөнхий зүйл</h2>
-      <p>Энэхүү систем нь Facebook Messenger, Instagram болон вэб сувгаар ирсэн харилцагчийн асуулт, хүсэлтэд хиймэл оюун ухааны тусламжтайгаар шуурхай хариулах зориулалттай харилцагчийн үйлчилгээний платформ юм.</p>
-
-      <h2 class="text-lg font-semibold text-white">2. Бид ямар мэдээлэл цуглуулдаг вэ?</h2>
-      <p>Бид зөвхөн хэрэглэгчийн бичсэн чат мессеж, лавлагаа, холбоо барих утас болон нэр, гүйлгээний баримтын мэдээллийг хэрэглэгчийн хүсэлтээр үйлчилгээ үзүүлэх зорилгоор бүртгэнэ.</p>
-
-      <h2 class="text-lg font-semibold text-white">3. Мэдээллийн ашиглалт</h2>
-      <p>Цуглуулсан мэдээллийг зөвхөн тухайн байгууллага, салбарын үйлчилгээ үзүүлэх, захиалга болон бүртгэлийг баталгаажуулахад ашиглах бөгөөд гуравдагч этгээдэд дамжуулахгүй.</p>
-
-      <h2 class="text-lg font-semibold text-white">4. Мэдээлэл устгах (User Data Deletion)</h2>
-      <p>Хэрэглэгч өөрийн бүртгэгдсэн мэдээллийг устгуулахыг хүсвэл тухайн салбарын чатаар "Бүртгэл устгах" гэж бичих эсвэл удирдлагад мэдэгдэн устгуулах бүрэн эрхтэй.</p>
-
-      <h2 class="text-lg font-semibold text-white">5. Холбоо барих</h2>
-      <p>Асуулт, санал байвал салбарын чатаар болон системийн удирдлагад хандана уу.</p>
-    </div>
-  </div>
-</body>
-</html>"""
-
 @app.get("/terms", response_class=HTMLResponse)
-async def serve_terms_of_service():
-    return """<!DOCTYPE html>
-<html lang="mn">
-<head>
-  <meta charset="UTF-8">
-  <title>Үйлчилгээний Нөхцөл — Гэрэгэ</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-[#0a0a0c] text-[#ece8e1] min-h-screen p-6 md:p-12 font-sans">
-  <div class="max-w-3xl mx-auto space-y-6 bg-[#121316] p-8 rounded-2xl border border-white/10">
-    <h1 class="text-3xl font-bold text-white">Үйлчилгээний Нөхцөл (Terms of Service)</h1>
-    <p class="text-xs text-stone-400">Сүүлд шинэчлэгдсэн: 2026-11-11</p>
-    <div class="space-y-4 text-sm text-stone-300 leading-relaxed">
-      <p>Манай харилцагчийн ухаалаг туслахыг ашигласнаар та энэхүү үйлчилгээний нөхцөлийг зөвшөөрсөнд тооцогдоно.</p>
-      <p>Систем нь мэдээлэл олгох, бүртгэл хийх зорилготой бөгөөд албан ёсны шийдвэрийг байгууллагын менежер эцэслэн баталгаажуулна.</p>
-    </div>
-  </div>
-</body>
-</html>"""
+@app.get("/data-deletion", response_class=HTMLResponse)
+async def public_service_information(request: Request):
+    from core.public_policies import render_policy
+    return render_policy(request.scope["route"].path)
+
 
 @app.get("/b/{branch_slug}", response_class=HTMLResponse)
 @app.get("/{branch_slug}", response_class=HTMLResponse)

@@ -379,6 +379,28 @@
       #tab-knowledge #btn-auto-onboard{justify-content:center;width:100%}
       #tab-knowledge :has(>#btn-auto-onboard){width:100%}
     }
+    @media(max-width:1023px){
+      #main-nav-tabs.flex{max-height:min(56dvh,calc(100dvh - 210px));overscroll-behavior:contain}
+      #mobile-nav-toggle{flex:none}
+      #mobile-active-tab-label{min-width:0}
+      [role=dialog]>div{max-height:calc(100dvh - 2rem);overscroll-behavior:contain;overflow-wrap:anywhere}
+      [role=dialog] :is(input,select,textarea),#agency-page-select{min-width:0;font-size:16px}
+      [role=dialog] button{min-width:44px;min-height:44px}
+      #auth-modal .pointer-events-none.absolute{display:none}
+      body:has([role=dialog]:not(.hidden)){overflow:hidden}
+    }
+    @media(max-width:639px){
+      [role=dialog]>div{padding:16px}
+      #client-access-modal .grid-cols-2{grid-template-columns:1fr}
+      #client-access-modal .flex:has(>input[readonly]){flex-direction:column}
+      #client-access-modal input[readonly]{width:100%;flex:auto}
+      #client-access-modal .flex:has(>input[readonly]) button{justify-content:center}
+      #tab-leads td:last-child{flex-wrap:wrap}
+    }
+    @media(max-width:1023px) and (max-height:480px){
+      header.sticky{position:static}
+      #main-nav-tabs.flex{max-height:none}
+    }
   </style></head>
 
 <body class="bg-ambient min-h-screen flex flex-col antialiased selection:bg-emerald-500/20 selection:text-emerald-900 text-stone-900">
@@ -474,7 +496,7 @@
     <!-- ROW 2: COMPACT DESKTOP NAV + MOBILE DRAWER TOGGLE (Zero 67% header bloat) -->
     <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-1.5">
       <div class="flex lg:hidden items-center justify-between gap-2">
-        <button id="mobile-nav-toggle" type="button" onclick="toggleMobileNavDrawer()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-stone-800 text-xs font-bold flex items-center gap-2 shadow-sm">
+        <button id="mobile-nav-toggle" aria-controls="main-nav-tabs" aria-expanded="false" type="button" onclick="toggleMobileNavDrawer()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-stone-800 text-xs font-bold flex items-center gap-2 shadow-sm">
           <i class="fa-solid fa-bars text-emerald-600"></i>
           <span>Бүх цэс</span>
         </button>
@@ -3616,7 +3638,7 @@
       section.onchange = () => panels.forEach((el,i) => el.classList.toggle('auto-selected', i === section.selectedIndex));
       section.onchange();
       const selectors = 'button:not(:disabled),a[href],input:not(:disabled),textarea,select';
-      document.querySelectorAll('[id$="-modal"],#modal-new-appointment').forEach(modal => {
+      document.querySelectorAll('[id$="-modal"],#modal-new-appointment,#modal-executive-settings').forEach(modal => {
         modal.setAttribute('role','dialog');
         modal.setAttribute('aria-modal','true');
         modal.setAttribute('aria-label',modal.querySelector('h2,h3,h4')?.textContent.trim() || 'Тохиргоо');

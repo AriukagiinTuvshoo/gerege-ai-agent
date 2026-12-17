@@ -109,17 +109,24 @@ async def _accounts(client, code):
     granted = {p.get("permission") for p in perms.get("data", []) if p.get("status") == "granted"}
     if not {"pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement"} <= granted:
         raise GraphError
+    feed = {"pages_read_user_content", "pages_manage_engagement"} <= granted
     choices = {}
     cursor = {}
     for _ in range(10):
-        batch = await _graph(client, "me/accounts", user, fields="id,name,access_token,tasks", limit=100, **cursor)
+        batch = await _graph(client, "me/accounts", user, fields="id,name,category,access_token,tasks", limit=100, **cursor)
         for page in batch["data"]:
             pid = page.get("id")
             if not isinstance(pid, str) or not re.fullmatch("[0-9]{1,32}", pid):
                 continue
             if "MANAGE" not in (page.get("tasks") or []) or not page.get("access_token"):
                 continue
-            choices[pid] = {"name": str(page.get("name") or pid), "token": encrypt_signup(_token(page))}
+            # Show the category next to the name so the owner can tell similar Pages apart.
+            name = str(page.get("name") or pid)
+            category = str(page.get("category") or "").strip()
+            choices[pid] = {
+                "name": f"{name} · {category}" if category else name,
+                "token": encrypt_signup(_token(page)), "feed": feed,
+            }
         paging = batch.get("paging") or {}
         if not paging.get("next"):
             break
@@ -193,7 +200,9 @@ async def connect(request: Request, body: Selection):
             if profile.get("id") != pid:
                 raise GraphError
             sub = await _graph(client, f"{pid}/subscribed_apps", token, form={
-                "subscribed_fields": "messages,messaging_postbacks,feed",
+                "subscribed_fields": "messages,messaging_postbacks" + (
+                    ",feed" if selection["choices"][pid].get("feed") else ""
+                ),
             })
             if sub.get("success") is not True:
                 raise GraphError

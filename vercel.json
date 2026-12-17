@@ -1,4 +1,5 @@
 {
+  "crons": [{"path": "/api/signup/billing/renew", "schedule": "15 1 * * *"}],
   "builds": [
     {
       "src": "api/index.py",

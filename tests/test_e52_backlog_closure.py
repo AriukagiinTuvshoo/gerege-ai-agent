@@ -74,7 +74,7 @@ PUBLISHED = security.PUBLIC_VERIFY_TOKEN_PLACEHOLDER
 OWNER_SECRET = security.PUBLIC_OWNER_COMMAND_SECRET
 
 TOKEN_REVISION = "0009_verify_token_default"
-HEAD = "0013_order_links"
+HEAD = "0014_plan_invoices"
 PREVIOUS_HEAD = "0008_tenant_not_null"
 
 OWNER = "111111"
@@ -286,7 +286,10 @@ class TestB1Migration0009:
         signup = _read("migrations/versions/0011_self_service.py")
         links = _read("migrations/versions/0013_order_links.py")
         meter = _read("migrations/versions/0012_reply_meter.py")
-        assert f'revision = "{HEAD}"' in links
+        billing = _read("migrations/versions/0014_plan_invoices.py")
+        assert f'revision = "{HEAD}"' in billing
+        assert 'down_revision = "0013_order_links"' in billing
+        assert 'revision = "0013_order_links"' in links
         assert 'down_revision = "0012_reply_meter"' in links
         assert 'revision = "0012_reply_meter"' in meter
         assert 'down_revision = "0011_self_service"' in meter

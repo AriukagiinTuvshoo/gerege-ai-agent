@@ -1,0 +1,67 @@
+<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Багц ба сунгалт · Гэрэгэ AI</title>
+<style>
+*{box-sizing:border-box}body{background:#faf9f3;color:#133b35;font:16px/1.55 system-ui;margin:auto;max-width:920px;padding:24px clamp(16px,5vw,48px) 80px;overflow-wrap:anywhere}
+nav,footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:#066753;text-underline-offset:4px}
+h1{font:600 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:36px 0 18px}h2,h3,p{margin:0 0 12px}
+section,article{padding:20px;background:white;border:1px solid #d6dfd9;border-radius:18px;margin:12px 0}
+#current{background:#133b35;color:white}#current strong{color:#d4f59e}#plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,204px),1fr));gap:12px}
+button,.bank{font:inherit;font-weight:650;color:white;background:#066753;border:none;padding:12px;border-radius:12px;display:block;cursor:pointer;text-align:center;margin-top:10px;width:100%;text-decoration:none}
+button:disabled{background:#d6dfd9;color:#42524b;cursor:default}button:hover:enabled,.bank:hover{background:#133b35}img{width:min(100%,280px);display:block;margin:auto}small{display:block;color:#45625a}footer{margin-top:28px}#notice{color:#983800;font-weight:600}progress{accent-color:#d4f59e;width:100%}
+</style></head><body><nav><b>ГЭРЭГЭ AI</b><a href="/signup">← Байгууллага</a></nav>
+<main><h1>Багц ба сунгалт</h1><p id="notice" role="status">Уншиж байна…</p><div id="body"></div></main>
+<footer><a href="/terms">Үйлчилгээний нөхцөл</a><a href="mailto:tuvshii0331@gmail.com">Дэмжлэг авах</a></footer>
+<script>
+const root=document.querySelector('#body'), notice=document.querySelector('#notice');
+function add(el,tag,text=''){const child=document.createElement(tag);child.textContent=text;el.append(child);return child}
+function action(el,label,fn){const b=add(el,'button',label);b.onclick=fn;return b}
+const money=n=>n.toLocaleString('en-US')+'₮', date=n=>new Date(n*1000).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'});
+let busy=false;
+async function call(path='',data){
+ if(busy)return;busy=true;
+ notice.textContent='Шалгаж байна…';root.inert=true;
+ try{
+  const res=await fetch('/api/signup/billing'+path,{cache:'no-store',signal:AbortSignal.timeout(40000),...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+  if(res.status===401 || res.status===403){root.replaceChildren();notice.textContent='Байгууллагын эзэмшигч Google-ээр нэвтэрнэ үү.';add(root,'a','Google-ээр нэвтрэх →').href='/signup';return}
+  if(!res.ok)throw Error();
+  const d=await res.json();draw(d);
+  notice.textContent=path==='/check'&&d.pending?'Төлбөр хараахан баталгаажаагүй. Давхар бүү төлөөрэй.':!d.enabled?'Төлбөр авах үйлчилгээ нээгдээгүй. Үнийн саналыг доор харуулав.':'';
+ }catch{notice.textContent='Хүсэлтийг баталгаажуулж чадсангүй. Төлөв шинэчилж шалгана уу.';root.replaceChildren();action(root,'Төлөв шинэчлэх',()=>call())}
+ finally{root.inert=false;busy=false}
+}
+function draw(d){
+ root.replaceChildren();
+ const u=d.usage,l=d.last,p=d.pending,c=add(root,'section');c.id='current';
+ add(c,'strong',d.company);add(c,'h2',u.plan==='unmetered'?'Туршилтын эрх':u.plan.toUpperCase());
+ if(u.limit){add(c,'p','Meta, Telegram · '+u.used+' / '+u.limit+' AI хариулт');const bar=add(c,'progress');bar.max=u.limit;bar.value=u.used;bar.setAttribute('aria-label','Багцын хэрэглээ');if(u.warning)add(c,'strong',u.warning+'% ашигласан')}
+ if(l){
+  const box=add(root,'section');add(box,'h2',l.plan.toUpperCase()+' · '+money(l.amount));
+  add(box,'p',(l.starts>d.now?'Дараагийн хугацаа · ':l.ends>d.now?'Идэвхтэй · ':'Дууссан · ')+date(l.starts)+' – '+date(l.ends)+' (УБ)');
+  add(box,'small','Нэхэмжлэх '+l.reference);
+  if(l.auto_invoice||(!l.refund_requested&&l.ends>d.now&&d.enabled&&d.scheduler)){
+   add(box,'p','Дуусахаас 3 хоногийн өмнөөс ижил багцын QR нэхэмжлэл бэлдэнэ. Данснаас мөнгө суутгахгүй.');
+   action(box,l.auto_invoice?'Автомат нэхэмжлэлийг зогсоох':'Автомат нэхэмжлэл асаах',()=>call('/automatic',{enabled:!l.auto_invoice}))
+  }
+  if(l.refund_requested)add(box,'p','Буцаалтын хүсэлт бүртгэгдсэн. Хариуг дэмжлэгээс лавлана уу.');
+  else action(box,'Буцаалт хүсэх',()=>{if(confirm('Хүсэлт бүртгэж, автомат нэхэмжлэлийг зогсоох уу? Мөнгийг шалгасны дараа шийдвэрлэнэ.'))call('/refund-request?ref='+encodeURIComponent(l.reference),{})})
+ }
+ if(p){
+  const box=add(root,'section');add(box,'h2',p.plan.toUpperCase()+' · '+money(p.amount));
+  add(box,'small','Нэхэмжлэх '+p.reference);
+  if(p.qr){
+   add(box,'p','Банкны апп дээр хүлээн авагч, дүнгээ шалгаад нэг удаа төлнө үү. Баталгаажмагц 30 хоногийн эрх нэмэгдэнэ.');
+   const img=add(box,'img');img.src=p.qr;img.alt='QPay төлбөрийн QR';
+   for(const link of p.links){const a=add(box,'a',link.name);a.href=link.href;a.className='bank';a.rel='noreferrer'}
+  }else add(box,'p','Нэхэмжлэл үүсэж байна эсвэл тулгалт шаардлагатай. Удаан хүлээвэл дэмжлэгт дугаараа илгээнэ үү.');
+  action(box,'Төлбөр шалгах',()=>call('/check',{}));return
+ }
+ add(root,'h2','30 хоногийн багц');add(root,'small','Багцын төлбөр дэлгүүрийн захиалгын мөнгөнөөс тусдаа. Зөвхөн төлсөн үед эрх сунгагдана.');
+ const plans=add(root,'div');plans.id='plans';
+ for(const [plan,price] of Object.entries(d.prices)){
+  const b=add(plans,'article');add(b,'strong',plan.toUpperCase());add(b,'h2',money(price));add(b,'p',d.limits[plan].toLocaleString('en-US')+' хүртэл AI хариулт');
+  const early=l&&l.ends>d.now+259200;
+  action(b,!d.enabled?'Удахгүй':early?'Сунгах болоогүй':'QPay QR авах',()=>call('/issue',{plan})).disabled=!d.enabled||early
+ }
+}
+call();
+</script></body></html>
