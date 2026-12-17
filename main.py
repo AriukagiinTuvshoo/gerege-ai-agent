@@ -184,12 +184,33 @@ app.include_router(copilot_router.router)
 app.include_router(n8n_router.router)
 app.include_router(integrations_router.router)
 
+PUBLIC_SITE_HOSTS = {"geregechat.com", "www.geregechat.com"}
+OWNER_ENTRY_PATHS = {"/signup", "/billing", "/api/signup/google/start", "/api/signup/facebook/start"}
+
+
+def owner_entry_redirect(request: Request):
+    # OAuth state and the owner session use host-only cookies. Start on the
+    # configured callback origin during the move, never forward codes or state.
+    if request.method != "GET" or request.url.path not in OWNER_ENTRY_PATHS:
+        return None
+    origin = signup_store.base_url()
+    if request.url.hostname not in PUBLIC_SITE_HOSTS | {"ai-agent-person-liart.vercel.app"}:
+        return None
+    if origin not in {"https://ai-agent-person-liart.vercel.app", "https://geregechat.com"}:
+        return None
+    if origin == f"https://{request.url.hostname}":
+        return None
+    return RedirectResponse(origin + request.url.path, status_code=303, headers=signup_router.HEADERS)
+
+
 @app.middleware("http")
 async def telemetry_and_error_tracking_middleware(request: Request, call_next):
     req_id = request.headers.get("X-Request-ID") or os.urandom(8).hex()
     t0 = time.perf_counter()
     try:
-        resp = await call_next(request)
+        resp = owner_entry_redirect(request)
+        if resp is None:
+            resp = await call_next(request)
         dur = (time.perf_counter() - t0) * 1000.0
         telemetry.record_request(request.url.path, request.method, resp.status_code, dur, request_id=req_id)
         resp.headers["X-Request-ID"] = req_id
@@ -4401,7 +4422,9 @@ async def sales_demo():
 @app.get("/", response_class=HTMLResponse)
 @app.get("/dashboard", response_class=HTMLResponse)
 @app.get("/admin", response_class=HTMLResponse)
-async def serve_dashboard():
+async def serve_dashboard(request: Request):
+    if request.url.path == "/" and request.url.hostname in PUBLIC_SITE_HOSTS:
+        return await sales_demo()
     with open("dashboard.html", "r", encoding="utf-8") as f:
         return f.read()
 
