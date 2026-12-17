@@ -3131,7 +3131,7 @@
       <div class="space-y-3.5 text-xs">
         <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-800 text-[11px] leading-relaxed">
           <i class="fa-solid fa-circle-info mr-1"></i>
-          Хэрэв танайд QPay-ийн албан ёсны мерчант эрх хараахан байхгүй бол хоосон үлдээж болно. Систем <b>Smart Sandbox / Simulator</b> горимоор QR код болон банкны апп холбоосыг автоматаар ажиллуулна.
+          Энэ салбарын QPay мерчантын хэрэглэгчийн нэр, нууц үг болон Invoice Code шаардлагатай. Холболт дутуу бол төлбөрийн QR үүсэхгүй. Бодит орчинд туршилтын төлбөр хаалттай.
         </div>
 
         <div>
@@ -4102,6 +4102,7 @@
         closeCreateInvoiceModal();
         showToast('QPay нэхэмжлэх амжилттай үүслээ!');
         loadFintechData();
+        loadLeads();
         if (inv.pay_url) {
           window.open(inv.pay_url, '_blank');
         }
@@ -4113,7 +4114,9 @@
       }
     }
 
+    let qpaySettingsPage = null;
     function openQPaySettingsModal() {
+      qpaySettingsPage = activePageId;
       const currentPage = allPages.find(p => p.page_id === activePageId) || {};
       document.getElementById('setting-qpay-username').value = currentPage.qpay_username || '';
       // F-53-7 (Phase 53): `currentPage.qpay_password` does not exist - `_sanitize_page_secrets()`
@@ -4136,10 +4139,13 @@
       document.getElementById('qpay-settings-modal').classList.remove('hidden');
     }
     function closeQPaySettingsModal() {
+      qpaySettingsPage = null;
+      document.getElementById('setting-qpay-password').value = '';
       document.getElementById('qpay-settings-modal').classList.add('hidden');
     }
 
     async function saveQPaySettings() {
+      if (!qpaySettingsPage || qpaySettingsPage !== activePageId) return closeQPaySettingsModal();
       const u = document.getElementById('setting-qpay-username').value.trim();
       const p = document.getElementById('setting-qpay-password').value.trim();
       const c = document.getElementById('setting-qpay-code').value.trim();
@@ -4169,6 +4175,7 @@
         const data = await res.json();
         if (data.success) {
           closeQPaySettingsModal();
+          loadFintechData();
           showToast('QPay & И-Баримт тохиргоо амжилттай хадгалагдлаа!');
           loadPages();
         } else {
@@ -4929,8 +4936,10 @@
     async function loadLeads() {
       if (!currentUser) return;
       try {
-        const res = await fetch('/api/leads?page_id=' + encodeURIComponent(activePageId));
+        const requestedPage = activePageId;
+        const res = await fetch('/api/leads?page_id=' + encodeURIComponent(requestedPage));
         const json = await res.json();
+        if (requestedPage !== activePageId) return;
         if (!res.ok || !Array.isArray(json.data)) throw new Error();
         leadsData = json.data;
         document.getElementById('stat-total-leads').innerText = json.total ?? leadsData.length;

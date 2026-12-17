@@ -384,7 +384,7 @@ class AIAgent:
                 page_id=page_id,
                 actor_role="user",
                 actor_id=sender_id,
-                details={"pattern": inj_reason, "text_preview": (text or "")[:120]},
+                details={"pattern": inj_reason, "text_length": len(text or "")},
             )
             safe_reply = f"Сайн байна уу? Би зөвхөн {page_name}-ийн бүтээгдэхүүн, үйлчилгээний талаар мэдээлэл өгөх зориулалттай туслах байна. Танд ямар үйлчилгээ сонирхолтой байна вэ?"
             database.log_message(sender_id=sender_id, channel=channel, sender_type="bot", content=safe_reply, page_id=page_id)
