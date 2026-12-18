@@ -284,8 +284,10 @@ def test_p16_03_verify_uses_the_catalogue_not_impersonation(tenant_db):
         conn.close()
     assert report["collector"] == "catalogue"
     assert report["exists"] is True
-    # 18 matrix tables all present in a fully migrated database.
-    assert len(report["existing_tables"]) == 18
+    # A fully migrated catalogue must cover every model by name.
+    from core.models import Base
+
+    assert set(report["existing_tables"]) == set(Base.metadata.tables)
     assert db_privileges.evaluate_runtime_privileges(report) == []
 
 
