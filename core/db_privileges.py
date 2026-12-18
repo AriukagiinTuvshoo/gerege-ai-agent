@@ -67,7 +67,7 @@ OWNER_ROLE = "gerege_owner"
 #: this is recorded in the E-05 report; the earlier assumption that nothing wrote to
 #: the table would have broken page creation for every tenant.
 #:
-#: The sixteen business tables keep full CRUD. That is a deliberate, documented
+#: The business tables keep full CRUD. That is a deliberate, documented
 #: decision rather than a convenience: a static grep of the source is not a sound
 #: oracle for *absence* of a write path (dynamic SQL, ORM paths and future code all
 #: escape it), under-granting fails at runtime with a 500 for a real customer rather
@@ -90,6 +90,11 @@ BUSINESS_TABLES: Tuple[str, ...] = (
     "task_jobs",
     "comment_automations",
     "tracked_links",
+    "signup_workspaces",
+    "signup_tickets",
+    "reply_meter",
+    "order_invoices",
+    "plan_invoices",
 )
 
 _CRUD = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})

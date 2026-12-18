@@ -78,6 +78,14 @@ def test_e05_01_audit_logs_is_the_only_table_narrowed_to_select_insert():
     assert narrowed == {"audit_logs": ["INSERT", "SELECT"]}, narrowed
 
 
+def test_restored_runtime_policy_covers_every_model_table():
+    from core.db_privileges import REQUIRED_TABLE_PRIVILEGES
+    from core.models import Base
+
+    assert set(REQUIRED_TABLE_PRIVILEGES) == set(Base.metadata.tables)
+    assert all("SELECT" in grants for grants in REQUIRED_TABLE_PRIVILEGES.values())
+
+
 def test_e05_02_no_table_grants_truncate_references_or_trigger():
     from core.db_privileges import (
         ALWAYS_FORBIDDEN_PRIVILEGES,

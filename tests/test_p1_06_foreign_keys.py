@@ -53,7 +53,7 @@ def _connect(db_path):
 
 
 def test_models_declare_the_expected_foreign_keys():
-    """Every tenant table references pages, plus the two optional cross-references."""
+    """Every tenant table has a direct or explicitly checked indirect owner."""
     fks = {
         (t.name, c.name, fk.target_fullname, fk.ondelete)
         for t in Base.metadata.sorted_tables
@@ -65,9 +65,16 @@ def test_models_declare_the_expected_foreign_keys():
         if "page_id" in t.columns and t.name != "pages"
     }
     pages_fks = {f for f in fks if f[2] == "pages.page_id"}
-    assert {f[0] for f in pages_fks} == tenant_tables, (
-        "every table with a page_id column must reference pages: "
-        f"missing={tenant_tables - {f[0] for f in pages_fks}}"
+    # Order links follow a registration. Historical plan invoices survive
+    # workspace removal without a reference to a deleted tenant.
+    assert ("order_invoices", "lead_id", "registrations.id", "CASCADE") in fks
+    assert ("plan_invoices", "page_id", "signup_workspaces.page_id", "SET NULL") in fks
+    for parent in ("registrations", "signup_workspaces"):
+        assert (parent, "page_id", "pages.page_id", "CASCADE") in pages_fks
+    direct = tenant_tables - {"order_invoices", "plan_invoices"}
+    assert {f[0] for f in pages_fks} == direct, (
+        "direct tenant foreign key mismatch: "
+        f"missing={direct - {f[0] for f in pages_fks}}"
     )
     # The audit trail must survive tenant deletion.
     assert ("audit_logs", "page_id", "pages.page_id", "SET NULL") in pages_fks
