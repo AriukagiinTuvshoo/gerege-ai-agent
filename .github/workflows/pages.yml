@@ -8,6 +8,7 @@ on:
       - core/public_policies.py
       - core/__init__.py
       - build_pages.py
+      - verify_pages.py
       - .github/workflows/pages.yml
 
 permissions:
@@ -46,8 +47,8 @@ jobs:
             route=$path
             if [ "$path" = index ]; then route=""; fi
             for attempt in {1..10}; do
-              if curl -fsS --max-time 15 "https://geregechat.com/$route" -o live && cmp -s "public/$path.html" live; then break; fi
+              if curl -fsS --max-time 15 "https://geregechat.com/$route" -o live && python3 "$GITHUB_WORKSPACE/verify_pages.py" "public/$path.html" live; then continue 2; fi
               sleep 6
             done
-            cmp -s "public/$path.html" live || exit 1
+            exit 1
           done
