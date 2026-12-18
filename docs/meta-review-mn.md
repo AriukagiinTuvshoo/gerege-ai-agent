@@ -6,9 +6,9 @@
 
 Шинэ хувилбар байршуулсны дараа нэвтрээгүй хөтчөөс дараах хуудсыг шалгана. App Dashboard → App settings → Basic хэсэгт нэр таарсан талбарт тавина.
 
-- [Privacy Policy](https://ai-agent-person-liart.vercel.app/privacy)
-- [Terms of Service](https://ai-agent-person-liart.vercel.app/terms)
-- [User data deletion instructions URL](https://ai-agent-person-liart.vercel.app/data-deletion) — Instructions URL сонгоно. Энэ нь signed request хүлээх Callback URL биш. Хэрэв зөвхөн callback сонголттой бол түр зогсооно. Facebook хэрэглэгчийн app-scoped ID-г Page ID, Messenger sender ID гэж үзээд мэдээлэл устгаж болохгүй.
+- [Privacy Policy](https://geregechat.com/privacy)
+- [Terms of Service](https://geregechat.com/terms)
+- [User data deletion instructions URL](https://geregechat.com/data-deletion) — Instructions URL сонгоно. Энэ нь signed request хүлээх Callback URL биш. Хэрэв зөвхөн callback сонголттой бол түр зогсооно. Facebook хэрэглэгчийн app-scoped ID-г Page ID, Messenger sender ID гэж үзээд мэдээлэл устгаж болохгүй.
 - Facebook Login for Business → Valid OAuth Redirect URI нь https://ai-agent-person-liart.vercel.app/api/signup/facebook/callback
 - Messenger webhook нь https://ai-agent-person-liart.vercel.app/webhook. Verify token-ийг зөвхөн нууц тохиргооноос оруулна. Нийтэд харуулах бичлэгт бүү оруул.
 - Холбоо барих имэйлээр туршилтын хүсэлт хүлээн авч хариулж чадахаа шалгана. SYSTEM админ устгалын хүсэлтэд салбар, эзэмшигчийг баталгаажуулж, холболтын мэдээлэл, экспорт, интеграц бүрийг шалгаж, хийсэн болон үлдсэн алхмыг хүсэлт өгсөн хүнд мэдэгдэнэ. Хадгалалтын хугацаа ба хариуцагчийг бодитоор баталсны дараа бодлогод тусгана.

@@ -1,0 +1,53 @@
+name: Gerege public site
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - static/sales.html
+      - core/public_policies.py
+      - core/__init__.py
+      - build_pages.py
+      - .github/workflows/pages.yml
+
+permissions:
+  contents: read
+concurrency:
+  group: geregechat-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'AriukagiinTuvshoo/gerege-ai-agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 build_pages.py "$RUNNER_TEMP/public"
+      - name: Install Pages CLI outside the repository
+        working-directory: ${{ runner.temp }}
+        run: npm install --ignore-scripts --no-audit --no-fund --no-save wrangler@4.176.0
+      - name: Publish only the current main revision
+        working-directory: ${{ runner.temp }}
+        env:
+          CLOUDFLARE_ACCOUNT_ID: 8fcb3de0fa07d30c7d7242aa250d63f1
+          CLOUDFLARE_API_TOKEN: ${{ secrets.GEREGE_PAGES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::GEREGE_PAGES_TOKEN is missing"; exit 1; }
+          ./node_modules/.bin/wrangler pages deploy public --project-name=geregechat --branch=main --commit-hash="$GITHUB_SHA"
+      - name: Verify the live homepage and policies
+        working-directory: ${{ runner.temp }}
+        run: |
+          for path in index privacy terms data-deletion; do
+            route=$path
+            if [ "$path" = index ]; then route=""; fi
+            for attempt in {1..10}; do
+              if curl -fsS --max-time 15 "https://geregechat.com/$route" -o live && cmp -s "public/$path.html" live; then break; fi
+              sleep 6
+            done
+            cmp -s "public/$path.html" live || exit 1
+          done
