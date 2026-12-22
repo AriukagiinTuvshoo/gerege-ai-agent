@@ -69,6 +69,19 @@ test('Facebook state, owner selection, encryption, signature and delivery dedup'
   assert.equal((await send(sig)).status,200)
   assert.deepEqual(d.prepare('SELECT shop_id FROM fb_inbox').all().map(x=>x.shop_id),['a'])
   assert.deepEqual(d.prepare('SELECT shop_id FROM fb_comments').all().map(x=>x.shop_id),['a'])
+  const sample={item:'comment',verb:'add',post_id:'44_12',message:'private sample'}
+  const changes=[{sender_id:'98765',comment_id:1240},{sender_id:'44'},{},{from:{id:'44'},sender_id:'98765'},
+    {from:{id:'99'},message:''},{sender_id:'98765',post_id:'bad'},{verb:'remove'}]
+    .map((extra,i)=>({field:'feed',value:{...sample,comment_id:'12_'+(40+i),...extra}}))
+  const raw=JSON.stringify({object:'page',entry:[{id:'44',changes}]})
+  const signed='sha256='+createHmac('sha256','dummy').update(raw).digest('hex')
+  const info=t.mock.method(console,'info',()=>{})
+  const result=await channels(new Request(origin+'/webhook',{method:'POST',body:raw,headers:{'x-hub-signature-256':signed}}),env,null)
+  assert.equal(result.status,200)
+  assert.deepEqual(info.mock.calls[0].arguments,['meta_feed_counts',{invalidPage:0,disabled:0,other:1,missingSender:2,self:1,invalidTarget:1,empty:1,accepted:1}])
+  info.mock.restore()
+  assert.equal(d.prepare('SELECT count(*) AS n FROM fb_comments').get().n,2)
+  assert.equal(d.prepare("SELECT sender FROM fb_comments WHERE comment_id='1240'").get().sender,'98765')
   const reply=(id,mid='m1')=>channels(new Request(origin+'/api/signup/facebook/reply',{headers:{origin},method:'POST'}),env,{id},{mid,text:'test'})
   assert.equal((await reply('a')).status,403)
   env.META_OUTBOUND_ENABLED='true'

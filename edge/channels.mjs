@@ -67,15 +67,22 @@ async function webhook(req,env,url,ctx){
   try{payload=JSON.parse(new TextDecoder().decode(raw))}catch{return error('payload')}
   if(payload?.object!=='page'||!Array.isArray(payload.entry))return error('payload')
   const rows=[],comments=[]
+  // Aggregate only authenticated events. Never log provider values or identifiers.
+  const validTarget=id=>Number.isSafeInteger(id)&&id>0||typeof id==='string'&&/^\d+(?:_\d+)?$/.test(id)
+  const stats={invalidPage:0,disabled:0,other:0,missingSender:0,self:0,invalidTarget:0,empty:0}
   for(const entry of payload.entry){
-    if(!numeric(entry?.id))continue
-    if(env.META_FEED_ENABLED==='true'&&Array.isArray(entry.changes)){
+    if(!numeric(entry?.id)){stats.invalidPage++;continue}
+    if(Array.isArray(entry.changes)){
       for(const change of entry.changes){
         const v=change?.value
-        if(change?.field!=='feed'||v?.item!=='comment'||v.verb!=='add'||!numeric(v.from?.id)||
-           v.from.id===entry.id||!/^\d+(?:_\d+)?$/.test(v.comment_id)||!/^\d+(?:_\d+)?$/.test(v.post_id)||
-           typeof v.message!=='string'||!v.message.trim())continue
-        comments.push({page:entry.id,id:String(v.comment_id),post:String(v.post_id),sender:v.from.id,text:v.message,created:Number.isSafeInteger(v.created_time)?v.created_time:0})
+        if(change?.field!=='feed'||v?.item!=='comment'||v.verb!=='add'){stats.other++;continue}
+        if(env.META_FEED_ENABLED!=='true'){stats.disabled++;continue}
+        const sender=v.from?.id??v.sender_id
+        if(!numeric(sender)|| (v.sender_id!=null&&String(v.sender_id)!==sender)){stats.missingSender++;continue}
+        if(sender===entry.id){stats.self++;continue}
+        if(!validTarget(v.comment_id)||!validTarget(v.post_id)){stats.invalidTarget++;continue}
+        if(typeof v.message!=='string'||!v.message.trim()){stats.empty++;continue}
+        comments.push({page:entry.id,id:String(v.comment_id),post:String(v.post_id),sender,text:v.message,created:Number.isSafeInteger(v.created_time)?v.created_time:0})
       }
     }
     if(!Array.isArray(entry.messaging))continue
@@ -90,6 +97,9 @@ async function webhook(req,env,url,ctx){
     }
   }
 
+  if(comments.length||Object.values(stats).some(Boolean)){
+    console.info('meta_feed_counts',{...stats,accepted:comments.length})
+  }
   if(automatic(env)&&(rows.length||comments.length)){
     await enqueue(env,rows,comments)
     const work=drainJobs(env).catch(()=>console.warn('dispatch_backlog'))
