@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="mn" class="h-full bg-[#0E0D0C] text-[#F5F3EE]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Агуулахын Баркод Сканнер | Гэрэгэ Карго</title>
+
+
+
+
+
+
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background-color: #0E0D0C;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 15% 0%, rgba(217, 119, 6, 0.13), transparent 58%),
+        radial-gradient(ellipse 65% 45% at 85% 100%, rgba(16, 185, 129, 0.10), transparent 55%);
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .scanner-glass {
+      background: linear-gradient(155deg, rgba(30, 27, 25, 0.88) 0%, rgba(18, 17, 16, 0.94) 100%);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+    #reader video {
+      border-radius: 1.25rem !important;
+      object-fit: cover !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+<link rel="stylesheet" href="/static/dashboard-ui/dashboard.css"></head>
+<body class="min-h-full flex flex-col justify-between p-3 sm:p-5 select-none overflow-x-hidden antialiased">
+
+  <!-- Top Bar -->
+  <header class="w-full max-w-lg mx-auto flex items-center justify-between pb-3.5 border-b border-white/[0.09]">
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-b from-amber-500 to-amber-600 flex items-center justify-center text-[#141210] font-black text-base shadow-[0_8px_20px_-6px_rgba(245,158,11,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]">
+        <i class="fa-solid fa-barcode text-sm"></i>
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold text-white flex items-center gap-1.5">
+          <span>Гэрэгэ Агуулах</span>
+          <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/25">Сканнер v2</span>
+        </h1>
+        <p class="text-[11px] text-stone-400" id="branch-name-label">УБ Төв салбар</p>
+      </div>
+    </div>
+
+    <!-- Stats summary -->
+    <div class="flex items-center gap-2.5">
+      <div class="text-right">
+        <span class="text-[10px] text-stone-400 block uppercase tracking-wider">Өнөөдөр</span>
+        <span class="text-xs font-bold text-emerald-400 mono" id="today-scanned-count">0 ачаа</span>
+      </div>
+      <a href="/dashboard" class="w-11 h-11 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-stone-200 flex items-center justify-center transition active:scale-95" title="Удирдлагын самбар руу буцах">
+        <i class="fa-solid fa-house text-sm"></i>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main View -->
+  <main class="w-full max-w-lg mx-auto my-auto py-3 space-y-4">
+
+    <!-- CAMERA SCANNER VIEWPORT -->
+    <div class="relative scanner-glass rounded-[28px] p-3.5 overflow-hidden">
+      <!-- Top controls overlay -->
+      <div class="flex items-center justify-between px-1.5 pb-2.5">
+        <span class="text-xs font-semibold text-stone-200 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)] animate-pulse"></span>
+          Камер идэвхтэй (Баркод / QR)
+        </span>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleTorch()" id="btn-torch" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-stone-100 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-bolt text-amber-400"></i>
+            <span>Гэрэл</span>
+          </button>
+          <button onclick="switchCamera()" class="min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.10] text-stone-100 text-xs font-semibold flex items-center justify-center transition active:scale-95" title="Камер солих">
+            <i class="fa-solid fa-camera-rotate"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Html5-QRCode reader container -->
+      <div id="reader" class="w-full aspect-[4/3] rounded-2xl bg-black overflow-hidden relative border border-white/[0.10]">
+        <!-- Optical Corner Reticles -->
+        <div class="absolute top-3 left-3 w-5 h-5 border-t-2 border-l-2 border-amber-400/80 rounded-tl-md pointer-events-none z-10"></div>
+        <div class="absolute top-3 right-3 w-5 h-5 border-t-2 border-r-2 border-amber-400/80 rounded-tr-md pointer-events-none z-10"></div>
+        <div class="absolute bottom-3 left-3 w-5 h-5 border-b-2 border-l-2 border-amber-400/80 rounded-bl-md pointer-events-none z-10"></div>
+        <div class="absolute bottom-3 right-3 w-5 h-5 border-b-2 border-r-2 border-amber-400/80 rounded-br-md pointer-events-none z-10"></div>
+        <!-- Laser line animation overlay -->
+        <div class="absolute inset-x-6 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_14px_#f59e0b] pointer-events-none z-10 animate-pulse"></div>
+      </div>
+
+      <!-- Scanner Status / Hint -->
+      <div class="mt-2.5 text-center">
+        <p class="text-[11px] text-stone-400">
+          Хайрцаг дээрх баркодыг камерт харуулна уу. Систем шууд уншина.
+        </p>
+      </div>
+    </div>
+
+    <!-- MANUAL / LASER GUN INPUT BAR -->
+    <div class="scanner-glass rounded-2xl p-2.5 flex items-center gap-2">
+      <div class="relative flex-1 min-w-0">
+        <i class="fa-solid fa-barcode absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 text-xs"></i>
+        <input type="text" id="manual-code-input" placeholder="Баркод бичих..." class="w-full min-h-[44px] pl-9 pr-3 py-2.5 rounded-xl bg-black/50 border border-white/[0.10] text-xs text-white placeholder-stone-400 font-mono font-semibold focus:outline-none focus:border-amber-400 uppercase transition">
+      </div>
+      <button onclick="submitManualCode()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-[#141210] font-bold text-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 shadow-[0_6px_18px_-6px_rgba(245,158,11,0.5)]">
+        <span>Уншуулах</span>
+        <i class="fa-solid fa-arrow-right text-[10px]"></i>
+      </button>
+    </div>
+
+    <!-- RESULT SLIDE-UP CARD (Active upon scan) -->
+    <div id="result-card" class="hidden bg-slate-900 rounded-3xl p-5 border border-emerald-500/40 shadow-2xl relative animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div class="flex items-start justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center text-xl font-bold">
+            ✓
+          </div>
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-400" id="res-badge-status">
+              УБ-т ирсэн (Мэдэгдэл очлоо!)
+            </span>
+            <h3 class="text-xl font-black text-white mono" id="res-tracking-code">MGL-0000</h3>
+          </div>
+        </div>
+        <button onclick="dismissResultCard()" class="text-slate-400 hover:text-white text-lg p-1">&times;</button>
+      </div>
+
+      <div class="py-3 space-y-2 text-xs">
+        <div class="flex justify-between py-1 border-b border-slate-800/60">
+          <span class="text-slate-400">Харилцагч:</span>
+          <span class="font-bold text-white" id="res-customer-name">Харилцагч (Утас: -)</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-slate-800/60">
+          <span class="text-slate-400">Жин / Тээврийн төлбөр:</span>
+          <span class="font-bold text-amber-400 mono text-sm" id="res-weight-price">0.0 кг | 0 ₮</span>
+        </div>
+        <div class="flex justify-between py-1 border-b border-slate-800/60">
+          <span class="text-slate-400">Агуулахын байршил:</span>
+          <span class="font-semibold text-slate-200" id="res-location">УБ Агуулах A-1</span>
+        </div>
+        <div class="flex justify-between py-1 items-center">
+          <span class="text-slate-400">Төлбөрийн төлөв:</span>
+          <span id="res-payment-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30">
+            ⏳ Төлбөр хүлээгдэж буй (QPay)
+          </span>
+        </div>
+      </div>
+
+      <!-- Quick Action Buttons -->
+      <div class="mt-2 pt-2 border-t border-slate-800 grid grid-cols-2 gap-2">
+        <button onclick="markDeliveredCurrent()" id="btn-mark-delivered" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 border border-slate-700">
+          <i class="fa-solid fa-box-open text-xs text-emerald-400"></i>
+          <span>Олгосон гэж тэмдэглэх</span>
+        </button>
+        <button onclick="dismissResultCard()" class="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition flex items-center justify-center gap-1.5">
+          <span>Дараагийн ачаа</span>
+          <i class="fa-solid fa-forward text-xs"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- RECENT SCANS LOG -->
+    <div class="bg-slate-900/60 rounded-2xl p-4 border border-slate-800/80">
+      <div class="flex items-center justify-between mb-2">
+        <h4 class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-clock-rotate-left text-slate-500"></i>
+          <span>Сүүлд уншуулсан ачаанууд</span>
+        </h4>
+        <span class="text-[10px] text-slate-500" id="scan-history-count">0</span>
+      </div>
+      <div id="scan-history-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-xs">
+        <p class="text-center py-4 text-slate-600 text-[11px]">Одоогоор ачаа уншуулаагүй байна</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="w-full max-w-lg mx-auto text-center py-2 text-[10px] text-slate-600">
+    Гэрэгэ Карго Агуулахын Баркод Сканнер &bull; Автомат FB/Telegram Мэдэгдэл
+  </footer>
+
+  <script>
+    let html5QrCode = null;
+    let isTorchOn = false;
+    let currentCameraId = null;
+    let currentPackage = null;
+    let scannedHistory = [];
+    // Phase 25: page_id comes straight from ?page_id= on an unauthenticated route.
+    // tojson is the correct escaper for a JS context and prevents script-tag breakout.
+    const pageId = new URLSearchParams(location.search).get('page_id');
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Audio chime on scan (Web Audio API synthetic double-beep)
+    function playBeep(success = true) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = 'triangle';
+        if (success) {
+          osc.frequency.setValueAtTime(880, ctx.currentTime); // A5
+          osc.frequency.setValueAtTime(1760, ctx.currentTime + 0.08); // A6
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.2);
+          if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+        } else {
+          osc.frequency.setValueAtTime(300, ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.3);
+          if (navigator.vibrate) navigator.vibrate([200]);
+        }
+      } catch (e) {}
+    }
+
+    // Process scan result
+    let isProcessing = false;
+    async function handleScanSuccess(decodedText) {
+      if (isProcessing) return;
+      isProcessing = true;
+
+      playBeep(true);
+      await processBarcode(decodedText);
+
+      // Re-enable after 1.5 seconds cooldown
+      setTimeout(() => {
+        isProcessing = false;
+      }, 1500);
+    }
+
+    async function processBarcode(code) {
+      const codeClean = (code || '').trim().toUpperCase();
+      if (!codeClean) return;
+
+      try {
+        const res = await fetch('/api/cargo/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            page_id: pageId,
+            tracking_code: codeClean,
+            location: 'УБ Төв Агуулах'
+          })
+        });
+
+        const data = await res.json();
+        if (data.success) {
+          displayResultCard(data.package, data.notification_sent, data.pay_url);
+          addToHistory(data.package);
+        } else {
+          alert(data.detail || data.message || 'Алдаа гарлаа');
+        }
+      } catch (e) {
+        alert('Холболтын алдаа: ' + e);
+      }
+    }
+
+    function displayResultCard(pkg, notifSent, payUrl) {
+      currentPackage = pkg;
+      document.getElementById('res-tracking-code').textContent = pkg.tracking_code;
+      document.getElementById('res-customer-name').textContent = `${pkg.customer_name || 'Харилцагч'} (Утас: ${pkg.customer_phone || '-'})`;
+      document.getElementById('res-weight-price').textContent = `${pkg.weight_kg || 0} кг | ${(pkg.price_amount || 0).toLocaleString()} ₮`;
+      document.getElementById('res-location').textContent = pkg.location || pkg.warehouse_location || 'УБ Агуулах';
+
+      const statusBadge = document.getElementById('res-badge-status');
+      if (notifSent) {
+        statusBadge.textContent = '✓ УБ-т ирсэн (Мэдэгдэл илгээгдлээ!)';
+        statusBadge.className = 'text-[10px] font-bold uppercase tracking-wider text-emerald-400';
+      } else {
+        statusBadge.textContent = '✓ УБ Агуулахад ирсэн';
+        statusBadge.className = 'text-[10px] font-bold uppercase tracking-wider text-blue-400';
+      }
+
+      const pBadge = document.getElementById('res-payment-badge');
+      if (pkg.status === 'PAID') {
+        pBadge.textContent = '✓ Төлөгдсөн (QPay)';
+        pBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+      } else {
+        pBadge.textContent = pkg.price_amount ? 'Төлбөр шалгана уу.' : 'Төлбөргүй';
+        pBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30';
+      }
+
+      document.getElementById('result-card').classList.remove('hidden');
+    }
+
+    function dismissResultCard() {
+      document.getElementById('result-card').classList.add('hidden');
+      currentPackage = null;
+    }
+
+    async function markDeliveredCurrent() {
+      if (!currentPackage) return;
+      try {
+        const res = await fetch(`/api/cargo/${encodeURIComponent(currentPackage.tracking_code)}/deliver?page_id=${encodeURIComponent(pageId)}`, {
+          method: 'POST'
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert(`Ачаа ${currentPackage.tracking_code} олгогдсон төлөвт орлоо!`);
+          dismissResultCard();
+        }
+      } catch (e) {
+        alert('Алдаа: ' + e);
+      }
+    }
+
+    function addToHistory(pkg) {
+      scannedHistory.unshift(pkg);
+      document.getElementById('today-scanned-count').textContent = `${scannedHistory.length} ачаа`;
+      document.getElementById('scan-history-count').textContent = scannedHistory.length;
+
+      const container = document.getElementById('scan-history-list');
+      container.innerHTML = scannedHistory.slice(0, 15).map(p => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-950/60 border border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <div>
+              <span class="font-mono font-bold text-white">${escapeHtml(p.tracking_code)}</span>
+              <span class="text-[10px] text-slate-500 ml-1.5">${escapeHtml(p.customer_name || 'Харилцагч')}</span>
+            </div>
+          </div>
+          <span class="font-mono font-bold text-amber-400 text-xs">${(p.price_amount || 0).toLocaleString()} ₮</span>
+        </div>
+      `).join('');
+    }
+
+    function submitManualCode() {
+      const inp = document.getElementById('manual-code-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      handleScanSuccess(val);
+      inp.value = '';
+    }
+
+    document.getElementById('manual-code-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        submitManualCode();
+      }
+    });
+
+    const reader=document.getElementById('reader')
+let stream,facing='environment',timer
+function stopCamera(){
+  clearTimeout(timer)
+  stream?.getTracks().forEach(t=>t.stop())
+  stream=null
+}
+async function startCamera(){
+  stopCamera()
+  try{
+    const detector=new BarcodeDetector()
+    const video=document.createElement('video')
+    video.muted=true
+    video.playsInline=true
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}})
+    video.srcObject=stream
+    reader.replaceChildren(video)
+    await video.play()
+    const poll=async()=>{
+      if(!stream||stream!==video.srcObject)return
+      try{
+        const [code]=await detector.detect(video)
+        if(code?.rawValue&&stream===video.srcObject)await handleScanSuccess(code.rawValue)
+      }catch{stopCamera();reader.textContent='Кодыг гараар оруулна уу.';return}
+      if(stream===video.srcObject)timer=setTimeout(poll,500)
+    }
+    poll()
+  }catch{
+    stopCamera()
+    reader.textContent='Камер ашиглах боломжгүй. Баркодыг доор бичнэ үү.'
+  }
+}
+function switchCamera(){
+  facing=facing==='environment'?'user':'environment'
+  startCamera()
+}
+async function toggleTorch(){
+  const track=stream?.getVideoTracks()[0]
+  if(!track?.getCapabilities?.().torch)return alert('Гэрэл дэмжихгүй байна.')
+  try{await track.applyConstraints({advanced:[{torch:!isTorchOn}]});isTorchOn=!isTorchOn}
+  catch{alert('Гэрлийг өөрчилж чадсангүй.')}
+}
+window.addEventListener('pagehide',stopCamera)
+window.addEventListener('DOMContentLoaded',async()=>{
+  const user=await fetch('/api/auth/me').then(r=>r.json()).catch(()=>null)
+  if(!user?.authenticated||user.page_id!==pageId){
+    reader.textContent='Салбараа шалгаад дахин нэвтэрнэ үү.'
+    document.getElementById('manual-code-input').disabled=true
+    return
+  }
+  startCamera()
+})
+</script>
+</body>
+</html>

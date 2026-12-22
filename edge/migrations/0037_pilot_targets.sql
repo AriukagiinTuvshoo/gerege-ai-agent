@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS pilot_comment(
+ shop TEXT NOT NULL REFERENCES shops(id),page TEXT NOT NULL,post TEXT NOT NULL,mid TEXT NOT NULL,
+ started INTEGER NOT NULL, PRIMARY KEY(shop,page,post)
+);
+CREATE TABLE IF NOT EXISTS pilot_targets(
+ shop TEXT NOT NULL REFERENCES shops(id),page TEXT NOT NULL,post TEXT NOT NULL,
+ subscribe INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0,
+ summary TEXT, PRIMARY KEY(shop,page,post)
+);

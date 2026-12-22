@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Автомат хариулт · Gerege AI</title>
+<link rel="stylesheet" href="/automation.css">
+<script defer src="/automation.js"></script>
+</head>
+<body>
+<header><nav><a href="/dashboard">‹ Тойм</a><strong id="shop">Gerege AI</strong></nav></header>
+<main>
+<div class="row"><h1>Автомат хариулт</h1><button id="reload">Шинэчлэх</button></div>
+<p role="status" id="notice">Тохиргоог уншиж байна…</p>
+<div id="workspace" hidden>
+<div class="panel hero">
+<div class="row"><h2 id="state"></h2><span id="catalog"></span></div>
+<div>Сүүлийн 24 цаг</div><dl><div><dt>Илгээсэн</dt><dd id="accepted"></dd></div><div><dt>Баталгаагүй</dt><dd id="unknown"></dd></div><div><dt>Алдаатай</dt><dd id="failed"></dd></div></dl>
+</div>
+<div class="columns">
+<div>
+<section class="panel">
+<h2>Холболтын шалгалт</h2>
+<p id="checked"></p>
+<div id="connection-detail"></div>
+<p id="health-note"></p>
+<button id="check" type="button">Meta холболтыг шалгах</button>
+<p role="status" id="check-status"></p>
+<p class="row">Сэтгэгдлийн тохиргоо <strong id="feed"></strong></p>
+<p class="row">Илгээлтийн тохиргоо <strong id="outbound"></strong></p>
+<div class="row links"><a href="/signup#settings">Холболт тохируулах</a><a href="/imports">Мэдлэг оруулах</a></div>
+</section>
+<form class="panel" id="config">
+<label class="row"><b>Автоматаар хариулах</b><input id="enabled" type="checkbox" role="switch"></label>
+<label class="row" id="draft-option" hidden><b>Зөвхөн ноорог бэлтгэх</b><input id="draft" type="checkbox" role="switch"></label>
+<p id="hint"></p>
+<label for="excluded">Алгасах постууд</label>
+<p id="help">Пост бүрийн ID-г тусдаа мөрөнд бичнэ үү. Дээд тал нь 100 пост.</p>
+<textarea id="excluded" rows="3" aria-describedby="help" spellcheck="false"></textarea>
+<button class="primary">Тохиргоо хадгалах</button>
+<p role="status" id="saved"></p>
+</form>
+</div>
+<form class="panel" id="preview">
+<h2>Хариу турших</h2>
+<p>Энэ туршилтаар хэрэглэгч рүү зурвас илгээхгүй.</p>
+<label for="post">Постын агуулга (заавал биш)</label>
+<textarea id="post" maxlength="10000" rows="3"></textarea>
+<label for="text">Харилцагчийн асуулт</label>
+<textarea id="text" maxlength="2000" rows="2" required placeholder="Энэ бараа хэд вэ?"></textarea>
+<button>Хариу харах</button>
+<div role="status" id="result"></div>
+</form>
+</div>
+</div>
+<section class="panel" id="usage" hidden>
+<h2>Өнөөдрийн хэрэглээ</h2>
+<p>Улаанбаатарын цагаар 00:00 цагаас хойш</p>
+<p id="volume"></p>
+<table>
+<thead><tr><th>Үзүүлэлт</th><th>Нийт</th><th>100 чат тутамд</th><th>Нэг захиалгад</th></tr></thead>
+<tbody id="usage-rows"></tbody>
+</table>
+<p id="measurements"></p>
+<small>Мөрийн тоо, хугацааг түүвэрлэн хэмждэг. «—» нь хэмжилт байхгүй эсвэл харьцаа тооцох боломжгүйг заана. Давтан оролдлого нь илгээх хүсэлтийг давхар бүртгэх оролдлогыг тоолно.</small>
+</section>
+<section class="panel" id="post-results" hidden><h2>Сүүлийн 24 цаг · Постууд</h2><div id="post-list"></div></section><section class="panel" id="recent" hidden>
+<h2>Сүүлийн харилцан яриа</h2>
+<p>Чатыг хариуцаж авбал тухайн харилцагчид автомат хариулт илгээхгүй.</p>
+<p role="status" id="handoff"></p>
+<div id="threads"></div>
+</section>
+<form class="panel" id="offer" hidden>
+<h2>Постын урамшуулал</h2>
+<p>Цагийг таны төхөөрөмжийн бүсээр харуулна. Каталог өөрчлөгдвөл нөхцөлийг дахин батална.</p>
+<label>Постын дугаар<input style="max-width:100%" name="post" required pattern="[0-9]+(_[0-9]+)?"></label>
+<label>Бараа<select name="product" required style="max-width:100%;min-height:44px"></select></label>
+<label>Хямдарсан нэгж үнэ ₮<input name="price" type="number" required min="1"></label>
+<label>Эхлэх<input name="starts" required type="datetime-local"></label>
+<label>Дуусах<input name="ends" required type="datetime-local"></label>
+<button>Хугацаатай үнэ батлах</button>
+<p id="offer-status" role="status"></p>
+<p id="offer-list" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+</form>
+<script type="module" src="/offers.js"></script></main>
+</body>
+</html>

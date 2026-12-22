@@ -1,0 +1,61 @@
+*{box-sizing:border-box;min-width:0}
+body{background:#f4f6fb;color:#122341;font:15px/1.5 "Segoe UI",Arial,sans-serif;margin:0;overflow-wrap:anywhere}
+header{background:white;border-bottom:1px solid #e2e7f1}
+main,nav{width:min(950px,94%);margin:auto}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+nav{min-height:60px}
+nav strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+main{padding:20px 0 40px}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(21px,4vw,30px);line-height:1.2}
+h2,b{font-size:18px;line-height:1.3}
+p{color:#51617b;margin:10px 0}
+p:empty{display:none}
+a,button{font:600 14px "Segoe UI",Arial,sans-serif;min-height:44px;display:inline-flex;align-items:center;justify-content:center;color:#224ac3;text-decoration:none;flex-shrink:0}
+a:hover{text-decoration:underline}
+button{background:#e9efff;border:1px solid #d0dcff;cursor:pointer;border-radius:12px;padding:0 12px}
+:focus-visible{outline:3px solid #4780eb;outline-offset:3px}
+button:disabled,input:disabled{opacity:.55;cursor:default}
+button:not(:disabled):hover{filter:brightness(.94)}
+form button{width:100%;margin-top:16px}
+.primary{background:#2756d9;color:white}
+.panel{background:white;padding:clamp(16px,3vw,26px);border:1px solid #e2e7f1;border-radius:20px;margin-top:16px}
+.hero{background:linear-gradient(116deg,#2248c6,#346afb);color:white}
+.hero span{font-size:13px;background:#183ca4;padding:5px 10px;border-radius:14px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-top:1px solid #ffffff55;padding-top:14px;margin-top:14px}
+dl div{display:flex;flex-direction:column-reverse;justify-content:end}
+dt{font-size:13px}
+dd{font-size:26px;font-weight:700}
+.links{border-top:1px solid #e2e7f1;margin-top:12px;flex-wrap:wrap;gap:0 12px}
+.good{color:#066749}
+.bad{color:#a2371d}
+label{display:block;margin:16px 0 6px;font-weight:600}
+label.row{margin:0;cursor:pointer;min-height:44px}
+textarea{width:100%;line-height:1.5;font-family:inherit;font-size:16px;border-radius:12px;border:1px solid #b5c1d6;padding:10px;resize:vertical;display:block;color:inherit}
+input[role=switch]{appearance:none;flex-shrink:0;width:50px;height:30px;border-radius:16px;background:#65728a;padding:4px;margin:0}
+input[role=switch]:checked{background:#2756d9}
+input[role=switch]::before{content:"";display:block;border-radius:100%;width:22px;height:22px;background:white}
+input[role=switch]:checked::before{margin-left:auto}
+#result:not(:empty){margin-top:18px;background:#f4f6fb;padding:14px;white-space:pre-wrap;border-radius:14px}
+@media(min-width:760px){.columns{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}}
+
+#threads{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}
+article{border:1px solid #e2e7f1;padding:14px;border-radius:14px;display:flex;flex-direction:column;gap:8px}
+article p{margin:0;white-space:pre-wrap}
+article small{color:#51617b}
+article button{margin-top:auto}
+#offer{margin-top:16px}
+#offer label{display:block;font-weight:600;margin-top:12px}
+#offer input,#offer select{display:block;width:100%;font:400 16px "Segoe UI",sans-serif;padding:9px;border-radius:10px;border:1px solid #b7c6df;min-height:44px;margin-top:5px;background:white;color:inherit}
+@media(min-width:768px){#offer:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}#offer :is(h2,p,button,label:first-of-type){grid-column:1/-1}}
+
+#draft-option[hidden]{display:none}
+#connection-detail strong{text-align:right;font-size:14px}
+#connection-detail p:has(strong){margin:6px 0}
+#connection-detail p:nth-child(-n+3),#connection-detail p:nth-child(6){padding-top:9px;border-top:1px solid #e2e7f1}
+#check{width:100%}
+#usage table{width:100%;border-collapse:collapse;text-align:right;table-layout:fixed;font-variant-numeric:tabular-nums;font-size:clamp(12px,3vw,15px)}
+#usage :is(td,th){padding:9px 3px;border-bottom:1px solid #e2e7f1}
+#usage :is(td,th):first-child{text-align:left;width:32%}
+#usage th{background:#f4f6fb}
+#usage small{color:#51617b}

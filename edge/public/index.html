@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gerege AI · Бүртгүүлэх</title>
+<style>
+*{box-sizing:border-box}body{margin:clamp(12px,4vw,44px) auto;padding:0 16px;max-width:760px;color:#14392c;background:#f4f7f4;font:16px/1.55 system-ui}
+header,section{background:white;border:1px solid #dce5df;border-radius:18px;padding:clamp(14px,4vw,28px);margin-bottom:18px;overflow-wrap:anywhere}
+h1,h2{margin:0 0 12px;line-height:1.24}small{color:#406456}button,a,input,select{font:inherit;border-radius:9px;min-height:44px;padding:9px 14px;max-width:100%}
+button,a{background:#096348;color:white;display:inline-block;text-decoration:none;border:none;cursor:pointer}input,select{width:100%;color:inherit;border:1px solid #bacac2;background:white;margin-bottom:10px}button:disabled{opacity:.5}
+fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;min-width:0;border:0;border-top:1px solid #ddd;margin:14px 0;padding:14px 0}
+label{min-width:0;font-size:14px}input{font-size:16px}button.secondary{background:#e3eee8;color:#16412f}output{display:block;font-weight:bold;margin-top:10px}
+[hidden]{display:none}#notice{color:#853d05}
+#quick{display:none}
+#count{display:block;margin:.6rem 0;color:#096348}
+@media(max-width:768px){
+ body:has(#ops:not([hidden])){padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ html{scroll-padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+ #quick{display:flex;position:fixed;inset:auto 0 0;background:white;box-shadow:0 -1px 12px #153d2414;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:2}
+ #quick a{padding:0 2px;display:grid;place-items:center;flex:1 1 auto;font-size:12px;font-weight:600;min-width:44px;color:#284939;background:white}
+ #quick a[aria-current]{color:#075137;background:#def6ea}
+ section{scroll-margin-top:10px}
+ button{margin-block:3px}
+}
+
+body{font-family:"Segoe UI",Arial,sans-serif;background:#f4f7fe;color:#102447;max-width:880px}
+a,button,#start{background:#2556e7;color:white;font-weight:600;border-radius:13px}
+button.secondary,.jump{background:#eaf0ff;color:#2048ad}
+section,header{border-color:#dde5f6;box-shadow:0 6px 28px #15366106}
+input,select,textarea{border:1px solid #cbd7ee;border-radius:12px;padding:12px;font-size:16px}
+label{font-weight:600}p{color:#546582}small,#count{color:#2654d8;font-weight:650}
+:focus-visible{outline:3px solid #eb8e25;outline-offset:3px}
+#quick a{color:#25395d}#quick a[aria-current]{background:#eaf0ff;color:#2151db}
+#notice:empty,.sky,.legal{display:none}
+#notice:not(:empty){font-size:14px;background:#fff3e5;color:#8e3a05;padding:12px 14px;border-radius:12px}
+.word,.word a,.legal{align-items:center}.word{display:flex;justify-content:space-between;margin-bottom:20px}
+.word a,.legal a,.switch a{background:none;padding:0;display:inline-flex;color:#1b50d5;min-height:44px}
+.word a{color:#0c2149;font-size:23px;font-weight:750;letter-spacing:-1px;gap:5px}.word svg{margin-right:5px}
+.word em{font-style:normal;color:#2556e7}
+.word span{font-size:12px;color:#345698;background:#f0f5ff;border-radius:20px;padding:5px 12px;font-weight:600}
+body.entry{margin:0;max-width:none;background:white;padding:0}
+.entry header{padding:16px;display:grid;grid-template-columns:50% 1fr;border:0;min-height:100svh;box-shadow:none;margin:0}
+.entry .sky{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border-radius:32px;background:radial-gradient(ellipse at 32% 20%,#d3f3ff,transparent 49%),linear-gradient(155deg,#9ed7ff 6%,#88adff 60%,#e3eaff 90%)}
+.sky:before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff70 1.3px,transparent 1.6px) 50% 50% / 27px 27px;mask-image:linear-gradient(30deg,transparent 30%,black)}
+.scene{width:100%;max-height:65svh;position:relative;overflow:visible}
+.tagline{text-align:center;position:relative;padding:10px 15px 36px;color:#112e71}
+.tagline b{display:block;font-size:clamp(25px,2.35vw,42px);letter-spacing:-1.2px;line-height:1.25;margin-bottom:9px}
+.entry .auth{display:flex;flex-direction:column;justify-content:space-between;width:min(80%,440px);margin:0 auto;padding:clamp(14px,4vh,54px) 0 10px}
+.entry .formbox{padding:32px 0;animation:arrive .45s ease-out}
+.entry h1{font-size:clamp(32px,3.1vw,46px);letter-spacing:-1.65px;line-height:1.14;margin-bottom:15px}
+.entry p{margin:8px 0 28px;line-height:1.55;font-size:17px}
+.entry .legal{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:#7f8baa}
+.legal a{color:#526481;font-weight:500}
+#login:not([hidden]),#start{display:flex;gap:13px;width:100%;justify-content:center;align-items:center;min-height:58px;box-shadow:0 6px 16px #2653ce1a;transition:transform .2s,box-shadow .2s}
+#login{background:#fff;border:1.5px solid #bdcff9;color:#16347c}
+#login:hover,#start:hover{transform:translateY(-2px);box-shadow:0 8px 18px #154cc92b}
+#access{text-align:center;margin:18px auto 0;color:#526481;font-size:13px}
+.switch{margin-top:32px;border-top:1px solid #e5ebfa;padding-top:18px;text-align:center;font-size:15px}
+#create input{margin:8px 0 20px}#create small{display:block;margin-bottom:16px}
+#logout{margin-top:18px}#settings h2{display:flex;align-items:center;gap:12px}
+#settings h2:before{content:'f';display:grid;place-items:end center;background:#1967ee;color:white;font:bold 34px/1 Arial;width:40px;height:40px;border-radius:100%}
+#settings:target{border-color:#7099ff}#connect{background:#1663e6}
+#settings>a[href^="/dashboard"],#settings>a[href^="/billing"]{background:none;color:#2456d2;padding:4px}
+.buddy{animation:float 4s ease-in-out infinite}.wave{transform-origin:388px 337px;animation:wave 4.5s ease-in-out infinite}.blink{transform-origin:295px 224px;animation:blink 4.2s infinite}.spark{animation:shine 2.6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-11px)}}
+@keyframes wave{0%,12%,24%,100%{transform:rotate(0)}6%,18%{transform:rotate(26deg)}}
+@keyframes blink{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.08)}}
+@keyframes shine{50%{opacity:.42}}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+@media(max-width:800px){
+.entry header{display:flex;flex-direction:column;padding:0 0 12px;position:relative}
+.entry .sky{order:0;height:clamp(170px,34svh,320px);border-radius:0 0 32px 32px;margin:0 0 4px;padding-top:43px}
+.entry .word{position:absolute;left:6%;right:6%;top:9px}
+.entry .word a{font-size:19px}.word svg{width:30px;height:30px}
+.scene{height:100%;width:auto;max-width:100%}.tagline{display:none}
+.entry .auth{width:min(89%,450px);padding:0;flex:1}
+.entry .formbox{padding:25px 0 8px;margin:auto 0;text-align:center}
+#create label{display:block;text-align:left}
+.entry h1{font-size:30px;letter-spacing:-1px}.entry p{font-size:15px;margin-bottom:20px}
+.switch{margin-top:19px;padding-top:10px}#access{font-size:12px}
+#login:not([hidden]){font-size:15px;padding:10px 6px;min-height:52px}
+.entry .legal{font-size:12px}.jump{margin-top:5px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+
+
+body:not(.entry){max-width:1100px;margin:22px auto 80px;background:#f4f7fe;font-size:15px}
+body:not(.entry) header{position:relative;padding:0;background:none;border:none;box-shadow:none}
+body:not(.entry) .word{padding:0 4px;height:50px;margin-bottom:18px;justify-content:start;gap:15px}
+body:not(.entry) .word span{background:#e1eaff}
+body:not(.entry) #logout,body:not(.entry) #open-dashboard{position:absolute;top:3px;right:0;margin:0;font-size:14px}
+body:not(.entry) #open-dashboard{right:82px}
+body:not(.entry) .sky{display:block;position:absolute;right:2%;top:56px;width:235px;pointer-events:none;z-index:1}
+body:not(.entry) .tagline,body:not(.entry) .sky:before{display:none}
+#workspace{padding:29px 245px 30px 34px;min-height:188px;border-radius:25px;background:radial-gradient(ellipse at 90% 0%,#b3eaff,transparent 57%),linear-gradient(118deg,#214ed5,#5285fa 72%,#87b6ff);color:white;overflow:hidden}
+#workspace small,#workspace p{color:#f0f6ff}#workspace h1{font-size:clamp(25px,3vw,36px);letter-spacing:-1.1px;margin:8px 0}
+#workspace p{margin:0 0 13px}.progress{height:6px;width:220px;max-width:100%;background:#ffffff45;border-radius:20px;overflow:hidden}
+#bar{display:block;background:#fff;height:100%;border-radius:20px;transition:width .4s}
+#steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:19px 0}
+#steps a{background:white;color:#385178;display:flex;align-items:center;gap:10px;border:1px solid #dfe7f8;padding:12px;line-height:1.2}
+#steps a[aria-current]{color:#1548d2;border-color:#437af3;box-shadow:0 4px 12px #3962ba10}
+#steps i{width:30px;height:30px;border-radius:11px;background:#eaf1ff;display:grid;place-items:center;font-style:normal;font-size:14px}
+#steps a[aria-current] i{background:#2357e6;color:white}
+#steps a.done i{background:#c5f5e2;color:#075c41}
+body:not(.entry) section{padding:clamp(18px,3vw,34px);border-radius:22px;scroll-margin-top:20px}
+section h2{font-size:23px;letter-spacing:-.55px}section p{margin:6px 0 18px;max-width:68ch}
+#post{display:block;margin:9px 0 12px;background:#f8faff;min-height:154px!important;resize:vertical;padding:16px;line-height:1.55}
+#rows fieldset{border:1px solid #dce5f6;padding:17px;background:#f7faff;border-radius:18px;align-items:end;grid-template-columns:repeat(3,minmax(0,1fr))}
+#rows input{margin:6px 0 0}
+#rows fieldset button{justify-self:start;color:#9c374b;background:#fff1f4}
+#settings{position:relative}#settings h2{margin-bottom:15px}
+#state{display:inline-block;padding:6px 13px;border-radius:22px;color:#174096;background:#e8f1ff;font-weight:600}
+#connect:not([hidden]){display:flex;align-items:center;justify-content:center;width:fit-content;min-height:50px}
+#choose{max-width:510px}#inbox,#list{max-height:320px;overflow:auto}
+#aiStatus{display:block;margin:10px 0;color:#536784}
+#ai label:has(input){display:block;padding:9px 0}
+#ai input[type=checkbox]{accent-color:#2357e6;width:20px!important;height:20px;min-height:0;margin:0 7px 0 0}
+#answer:not(:empty),#total:not(:empty){padding:17px 20px;background:#edf4ff;color:#103994;border-radius:6px 18px 18px 18px;white-space:pre-line}
+#notice:not(:empty){margin:12px 0}
+#notice[data-good=yes]:not(:empty){background:#dff8ec;color:#14573b}
+#notice:empty{display:none}
+.footnote{font-size:13px;color:#536784;text-align:center}
+#sample{color:#224cb5;background:white;border:1px dashed #a4b9ef}
+#settings .next{display:inline-flex;margin-top:12px;background:#eef3ff;color:#2451ce}
+@media(max-width:768px){
+body:not(.entry){margin:8px auto;padding-inline:12px}
+body:not(.entry) .word{position:static;margin:0 0 6px;padding:0;gap:0}
+body:not(.entry) .word span{display:none}
+body:not(.entry) #open-dashboard,body:not(.entry) #logout{padding:11px 9px;font-size:12px}
+body:not(.entry) #open-dashboard{right:61px}
+#workspace{min-height:150px;padding:20px 30% 19px 17px;border-radius:20px}
+#workspace h1{font-size:22px}#workspace p{font-size:13px}
+body:not(.entry) .sky{top:79px;width:34%;right:0}
+#steps{gap:5px;margin:12px 0}
+#steps a{flex-direction:column;font-size:12px;padding:8px 0;gap:5px}
+#rows fieldset{grid-template-columns:1fr 1fr;padding:11px}
+#rows label{font-size:12px}#rows input{padding:9px}
+body:not(.entry) section{padding:16px;border-radius:17px}
+section h2{font-size:20px}section button,section a{padding:10px;font-size:14px}
+#quick a{font-size:11px}
+}
+@media(max-width:365px){body:not(.entry) .word a{font-size:16px;gap:3px}body:not(.entry) .word svg{width:24px;margin-right:1px}body:not(.entry) #open-dashboard{font-size:11px;right:56px}}
+#steps a:focus-visible{outline:3px solid #eba321}
+</style>
+<body class="entry">
+<header>
+<div class="sky" aria-hidden="true">
+<svg viewBox="0 0 600 510" fill="none" class="scene">
+<defs>
+<linearGradient id="porcelain" x2=".32" y2="1"><stop stop-color="#fff"/><stop offset=".63" stop-color="#f2faff"/><stop offset="1" stop-color="#a5c0ff"/></linearGradient>
+<linearGradient id="cobalt" x2=".42" y2="1"><stop stop-color="#89dfff"/><stop offset=".36" stop-color="#407bff"/><stop offset="1" stop-color="#2643d4"/></linearGradient>
+<linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#334478"/><stop offset=".7" stop-color="#0d1d52"/><stop offset="1" stop-color="#172d70"/></linearGradient>
+<linearGradient id="cloud" x2="0" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#edf6ff" stop-opacity="0"/></linearGradient>
+<path id="star" d="M0-23Q3-3 20 0Q3 3 0 23Q-3 3-20 0Q-3-3 0-23" fill="#ffdc69"/>
+<path id="puff" d="M0 95Q-12 44 39 46C46-8 116-15 137 36Q187 20 204 95Z" fill="url(#cloud)"/>
+</defs>
+<g opacity=".65"><use href="#puff" transform="translate(-40 137) scale(.88)"/><use href="#puff" transform="translate(483 189) scale(.7)"/></g>
+<ellipse cx="300" cy="439" rx="100" ry="13" fill="#366fe5" opacity=".13"/>
+<g class="buddy">
+<g transform="rotate(-7 295 245)">
+<path d="M290 158V99" stroke="#396bea" stroke-width="12"/>
+<circle cx="290" cy="94" r="23" fill="url(#cobalt)"/><ellipse cx="285" cy="85" rx="9" ry="5" fill="white" opacity=".75"/>
+<g class="wave"><rect x="391" y="267" width="52" height="93" rx="26" transform="rotate(34 417 313)" fill="url(#porcelain)" stroke="#accaff" stroke-width="3"/><path d="M455 272l20-7m-14 26 17 5" stroke="white" stroke-width="7" stroke-linecap="round"/></g>
+<rect x="168" y="306" width="53" height="90" rx="27" transform="rotate(38 195 350)" fill="url(#porcelain)" stroke="#bed6ff" stroke-width="3"/>
+<path d="M220 289Q204 407 292 413Q378 417 369 288Z" fill="url(#porcelain)" stroke="#ccdeff" stroke-width="3"/>
+<path d="M229 311Q292 362 361 311" stroke="#aac2fc" stroke-width="16"/>
+<path d="M294 391C246 362 287 342 294 362C311 341 339 369 294 391" fill="url(#cobalt)"/>
+<rect x="133" y="189" width="324" height="85" rx="35" fill="url(#cobalt)"/>
+<rect x="155" y="121" width="281" height="207" rx="94" fill="url(#porcelain)" stroke="#eefaff" stroke-width="4"/>
+<rect x="176" y="157" width="239" height="144" rx="70" fill="#90b2ef"/>
+<rect x="177" y="162" width="237" height="135" rx="66" fill="url(#glass)"/>
+<path d="M200 205Q216 173 272 175" stroke="white" opacity=".14" stroke-width="9" stroke-linecap="round"/>
+<g class="blink" fill="#adf5ff"><rect x="235" y="205" width="21" height="39" rx="11"/><rect x="336" y="205" width="21" height="39" rx="11"/></g>
+<path d="M277 246Q295 270 315 246" stroke="#adf5ff" stroke-width="8" stroke-linecap="round"/>
+<g fill="#ff9cb9"><ellipse cx="225" cy="254" rx="16" ry="8"/><ellipse cx="368" cy="254" rx="16" ry="8"/></g>
+</g></g>
+<g class="bubble" transform="translate(401 39) rotate(9)"><path d="M27 0H99Q126 0 126 27V52Q126 78 99 78H55L28 96L31 78Q0 78 0 53V27Q0 0 27 0" fill="white"/><g fill="#3871fe"><circle cx="36" cy="40" r="8"/><circle cx="63" cy="40" r="8"/><circle cx="90" cy="40" r="8"/></g></g>
+<g transform="translate(51 286) rotate(-12)"><rect width="82" height="77" rx="23" fill="white"/><path d="M41 61C-13 27 31 5 41 29C59 6 88 33 41 61" fill="#ff7599"/></g>
+<g class="spark"><use href="#star" x="132" y="108"/><use href="#star" transform="translate(165 79) scale(.54)"/><use href="#star" x="503" y="352"/><use href="#star" transform="translate(470 395) scale(.6)"/></g>
+<use href="#puff" transform="translate(-68 410) scale(1.5)"/><use href="#puff" transform="translate(424 391) scale(1.66)"/>
+</svg>
+<div class="tagline"><b>Чат бүрд чинь тусалъя.</b><span>Үнэ хэлж, захиалга авч, танд цаг гаргана.</span></div></div>
+<div class="auth">
+<div class="word"><a href="https://geregechat.com/" aria-label="Gerege AI нүүр"><svg viewBox="0 0 40 40" width="35" height="35"><rect width="40" height="40" rx="12" fill="#2358eb"/><path d="M27 13a10 10 0 1 0 2 8H19m1 0 4 4" stroke="white" stroke-width="3.7" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>Gerege <em>AI</em></a><span>Туршилт</span></div>
+<div class="formbox">
+<div id="pending">Бүртгэл шалгаж байна…</div>
+<div id="welcome" hidden>
+<h1 id="headline">Тавтай морил!</h1>
+<p id="lead"></p>
+<a id="login" href="/api/signup/google/start" hidden><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4" stroke="#ea4335" stroke-width="4.5" fill="none"/><path d="M3.6 7.7a9.4 9.4 0 0 0 0 8.6" fill="none" stroke="#fbbc05" stroke-width="4.6"/><path d="M3.6 16.3a9.4 9.4 0 0 0 14.8 2.6" fill="none" stroke="#34a853" stroke-width="4.6"/><path d="M17.6 19.5Q22 16 21.5 12H12" fill="none" stroke="#4285f4" stroke-width="4.5"/><path fill="white" d="M15 10l7-7 2 6.7H15Z"/></svg><span id="googleText">Google-ээр үргэлжлүүлэх</span></a>
+<div id="access">Одоогоор урилгатай Google хаягаар ашиглана.</div>
+<div class="switch"><span id="ask"></span> <a id="alternate" href="/login">Нэвтрэх</a></div>
+</div>
+<div id="create" hidden><small>АЛХАМ 2 / 3</small><h1>Дэлгүүрээ нэрлэе</h1><p>Энэ нэр таны самбарт харагдана. Дараа нь Facebook хуудсаа холбоорой.</p><label>Дэлгүүрийн нэр<input autocomplete="organization" id="business" maxlength="80" placeholder="Жишээ нь, Аясгалант бэлэг"></label><button id="start">Дэлгүүр үүсгэх →</button></div>
+<div id="workspace" hidden>
+<small id="progressLabel">ЭХЛЭЛ</small><h1 id="title"></h1><p id="guide"></p><div class="progress"><i id="bar"></i></div>
+<a id="open-dashboard" href="/dashboard">Тойм самбар →</a></div>
+<nav id="steps" hidden aria-label="Дэлгүүр бэлтгэх"><a href="#catalog"><i>1</i>Бараа</a><a href="#ai"><i>2</i>AI туслах</a><a href="#settings"><i>3</i>Facebook</a><a href="#chat"><i>4</i>Турших</a></nav>
+<p id="notice" role="status"></p><button class="secondary" id="logout" hidden>Гарах</button>
+</div>
+<div class="legal"><a href="/privacy">Нууцлал</a> · <a href="/terms">Үйлчилгээний нөхцөл</a></div>
+</div></header>
+<section id="catalog" hidden><h2>Постоо энд буулгаарай</h2><p>Хямдрал болон үнэгүй хүргэлт эхлэх ширхгийг оруулна уу. Хүргэлтийн үнэ тодорхойгүй бол хоосон үлдээнэ үү.</p><label>Барааны мэдээлэл<textarea placeholder="Жишээ нь, зурагтай шоколад — 15,000₮. 5 ширхгээс 12,000₮…" id="post" maxlength="12000" style="width:100%;min-height:108px;font:inherit"></textarea></label>
+<button class="secondary" id="paste">Буулгах</button> <button id="sample">Жишээ</button> <button id="preview">Пост задлах</button><p id="warnings" role="status"></p><strong id="count" aria-live="polite"></strong><div id="rows"></div>
+<button class="secondary" id="add">Бараа нэмэх</button> <button id="save">Хадгалаад турших →</button></section>
+<section id="test" hidden><h2>Хадгалсан үнээр тооцох</h2><label>Бараа<select id="product"></select></label><label>Ширхэг<input type="number" min="1" max="10000" id="qty" value="1"></label><button id="quote">Тооцоолох</button><output id="total"></output></section>
+<div id="ops" hidden>
+<nav id="quick" aria-label="Хэсэг рүү шилжих"><a href="#chat">Чат</a><a href="#orders">Захиалга</a><a href="#payments">Төлбөр</a><a href="#ai">AI</a><a href="#settings">Тохиргоо</a></nav>
+<section id="ai"><h2>Хариултын тохиргоо</h2><label>Өнгө аяс<select id="tone"><option value="friendly">Дотно</option><option value="professional">Ажил хэрэгч</option></select></label>
+<label><input type="checkbox" id="emoji" style="width:auto;vertical-align:middle"> Мэндчилгээнд эможи ашиглах</label>
+<label><input type="checkbox" id="model" disabled>Cloudflare AI ашиглах</label><small id="aiStatus"></small><p>Асуултын төрлийг ялгахын тулд богино туршилтын текстийг Cloudflare Workers AI руу илгээнэ. Хувийн мэдээлэл бүү оруулаарай. Өдөрт 20 хүртэл удаа. Үнийг хадгалсан каталогоос тооцно.</p><button id="prefs">Тохиргоо хадгалах</button> <a class="jump" href="#settings">Facebook холбох →</a></section><section id="chat"><h2>Чат турших</h2><a class="jump" href="#catalog">Бараа засах</a><p>Хадгалсан каталогоос тооцно. Бодит хэрэглэгчид хариу илгээхгүй.</p>
+<label>Асуулт<input id="msg" maxlength="1000"></label><button id="send">Асуух</button> <button class="secondary" id="reset">Шинээр эхлэх</button><output id="answer"></output><small id="engine"></small></section>
+<section id="orders"><h2>Туршилтын захиалга</h2><p>Дээр тооцсон нэг барааны захиалгыг хадгална. Төлбөр авахгүй.</p>
+<button id="order" disabled>Захиалга бүртгэх</button> <button class="secondary" id="refresh">Шинэчлэх</button><a href="/api/export/csv">Бүртгэл татах (CSV)</a><div id="list"></div></section>
+<section id="payments"><h2>Төлбөр</h2><p id="summary" aria-live="polite"></p><p>Зөвхөн баталгаажсан гүйлгээ орлогод орно.</p></section>
+<section id="settings"><h2>Facebook хуудас холбох</h2><p>Удирдах эрхтэй хуудсаа өөрөө сонгоод баталгаажуулна. Facebook нууц үгээ энд оруулах шаардлагагүй.</p><p id="state"></p><a href="/api/signup/facebook/start" hidden id="connect">Facebook-ээр үргэлжлүүлэх →</a>
+<div hidden id="choose"><select id="pages" aria-label="Хуудас сонгох"></select><button id="link">Сонгосон хуудсыг холбох</button></div>
+<a href="#catalog" class="next">Бараа оруулах →</a><h3>Ирсэн зурвас</h3><div id="inbox"></div></section></div>
+<p class="footnote" hidden id="trial">Туршилтын орчин · Зөвхөн жишээ мэдээлэл оруулна уу. Чат бодит төлбөр үүсгэхгүй.</p><script src="/pilot.js"></script></body></html>

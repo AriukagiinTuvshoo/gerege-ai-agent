@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS sessions (
+ hash TEXT PRIMARY KEY, subject TEXT NOT NULL, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS shops (
+ id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 0, catalog TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(catalog))
+);
