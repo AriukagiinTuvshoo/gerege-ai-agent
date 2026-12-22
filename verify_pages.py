@@ -10,7 +10,7 @@ def restore(match):
 
 
 def original_html(text):
-    text = re.sub(r'<script [^>]*src="https://static[.]cloudflareinsights[.]com/beacon[.]min[.]js[^"]*"[^>]*></script>', '', text)
+    text = re.sub(r'<script [^>]*src="https://static[.]cloudflareinsights[.]com/beacon[.]min[.]js[^"]*"[^>]*></script>\n?(?=</body>)', '', text)
     text = re.sub(r'/cdn-cgi/l/email-protection#([a-f0-9]+)', lambda m: "mailto:" + restore(m), text)
     text = re.sub(r'<span class="__cf_email__" data-cfemail="([a-f0-9]+)">\[email&#160;protected\]</span>', restore, text)
     return re.sub(r'<script data-cfasync="false" src="/cdn-cgi/scripts/[a-f0-9]+/cloudflare-static/email-decode\.min\.js"></script>', '', text)
