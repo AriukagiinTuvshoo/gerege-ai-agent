@@ -1,11 +1,12 @@
 """Build only the public Gerege pages. Run from the repository root."""
+import os
 from pathlib import Path
 import sys
 from core.public_policies import render_policy
 
-ORIGIN = "https://ai-agent-person-liart.vercel.app"
+ORIGIN = os.getenv("GEREGE_APP_ORIGIN", "https://app.geregechat.com").rstrip("/")
 POLICIES = ("/privacy", "/terms", "/data-deletion")
-ROUTES = ("/signup", "/dashboard", "/admin", "/billing")
+ROUTES = ("/login", "/signup", "/dashboard", "/admin", "/billing")
 
 
 def build(output):

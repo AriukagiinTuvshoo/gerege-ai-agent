@@ -31,12 +31,25 @@ article,.calc{padding:26px;background:white;border:1px solid var(--line);border-
 details{padding:17px 0;border-bottom:1px solid var(--line)}summary{font-weight:650;cursor:pointer}details p{margin-top:12px;max-width:70ch}footer{padding:20px 0 35px;font-size:14px}
 @media(max-width:840px){.hero,.split,.grid{grid-template-columns:1fr;gap:25px}.hero,.split,section+section{padding:34px 0}.intro p{font-size:17px}nav .wide{display:none}h1{font-size:clamp(40px,9vw,62px)}nav{gap:12px}.grid{gap:10px}article{padding:20px}.demo{border-radius:23px}}
 @media(max-width:480px){header{gap:8px}.brand{font-size:18px;gap:6px}.mark{width:32px;height:32px;padding:6px}nav a{font-size:14px}nav .cta{padding:10px}.demo{font-size:15px;padding:15px}.tabs button{padding:6px 3px;font-size:14px}.receipt{padding:14px 13px 21px}.receipt .total{font-size:18px}.actions{gap:12px}.calc{padding:16px}.intro small{font-size:13px}}
+</style><style>
+:root{--ink:#122448;--sea:#2458df;--fog:#eaf2ff;--line:#d9e3f6;--cream:#f7faff;--lime:#cdeaff}
+body{background:radial-gradient(ellipse 70% 650px at 80% 10%,#e3ecff,transparent),#f7faff}
+.logo-g{background:#2458df;color:white;font:bold 26px/40px system-ui;width:40px;border-radius:13px;text-align:center}
+.hero .demo{background-color:#163783;box-shadow:0 20px 60px #164cb027}
+.hero .tabs{background:#102c69}.hero .demo small{color:#daedff}
+.hero .kicker{color:#2353ce}.hero h1{line-height:1.13}
+.hero .cta,header .cta{background:#2458df;color:white}
+.hero .cta:hover,header .cta:hover{background:#163eac}
+.hero .receipt{background:#fff}.hero .bubble{animation:rise .5s ease-out}
+@keyframes rise{from{transform:translateY(10px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){.hero .bubble{animation:none}}
+@media(max-width:430px){header{gap:5px}header .brand{font-size:17px;gap:6px}header nav{gap:4px}header .logo-g{font-size:21px;line-height:32px;width:32px}header .cta{font-size:14px;padding:9px}}
 </style></head><body>
-<header><a class="brand" href="#top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M6 27V6H26M13 27V13H23M21 22H28M24.5 18.5V25.5" stroke="#d4f59e" fill="none" stroke-width="3.8" stroke-linecap="round"/></svg>Гэрэгэ AI</a><nav><a class="wide" href="#demo">Демо</a><a href="#plans">Үнэ</a><a class="cta" href="/dashboard">Нэвтрэх</a></nav></header>
-<main id="top"><section class="hero"><div class="intro"><div class="kicker">Монгол хэлтэй борлуулалтын туслах</div>
+<header><a class="brand" href="#top"><b class="logo-g">G</b> Gerege AI</a><nav><a class="wide" href="#demo">Демо</a><a href="#plans">Үнэ</a><a class="cta" href="/login">Нэвтрэх</a></nav></header>
+<main id="top"><section class="hero"><div class="intro"><div class="kicker">Монгол хэлтэй AI туслах · Урилгатай туршилт</div>
 <h1>Чатаас<br><em>захиалга</em><br>хүртэл.</h1>
 <p>Үнэ, хүргэлт, урамшууллаа нэг дор оруул. Гэрэгэ мэдээллийг тань ялгаж, хэрэглэгчид хариулж, захиалгыг багт тань бүртгэж өгнө.</p>
-<div class="actions"><a class="cta" href="#demo">Жишээг турших ↓</a><a href="/signup">Бүртгүүлэх ↗</a></div>
+<div class="actions"><a class="cta" href="#demo">Жишээг турших ↓</a><a href="/signup">Бүртгүүлэх →</a></div>
 <small>Демо үзэхэд бүртгэл, карт, Facebook Page хэрэггүй.</small></div>
 <div class="demo" id="demo"><div class="row"><b>Ярианы жишээ</b><small>Туршилтын горим</small></div>
 <div class="tabs" role="group" aria-label="Бизнесийн төрөл"><button aria-pressed="true">Дэлгүүр</button><button aria-pressed="false">Карго</button><button aria-pressed="false">Салон</button></div>
@@ -62,7 +75,7 @@ details{padding:17px 0;border-bottom:1px solid var(--line)}summary{font-weight:6
 <details><summary>Демо жинхэнэ AI хариулт уу?</summary><p>Энд жишээ үнэ, тогтсон дүрмээр дүнг бодно. Өөрийн каталогтой AI хариултыг ажлын самбарын «Туршилтын утас» дээр тусад нь шалгана.</p></details>
 <details><summary>QPay төлбөр ямар үед ажиллах вэ?</summary><p>Байгууллагын QPay холболт тусдаа тохируулагдана. Демо нь бодит нэхэмжлэл үүсгэхгүй. Багцын төлбөр болон хэрэглэгчийн захиалгын төлбөр тусдаа.</p></details></section></main>
 <footer>
-  <div><b>Гэрэгэ AI</b><br><a href="mailto:tuvshii0331@gmail.com">tuvshii0331@gmail.com</a></div>
+  <div><b>Гэрэгэ AI</b><br><a href="mailto:tuvshoo0331@gmail.com">tuvshoo0331@gmail.com</a><br><a href="https://www.facebook.com/profile.php?id=61597248926884" target="_blank" rel="noopener noreferrer">Gerege AI · Facebook</a></div>
   <nav aria-label="Үйлчилгээний мэдээлэл">
     <a href="/privacy">Нууцлал</a><a href="/terms">Нөхцөл</a>
     <a href="/data-deletion">Мэдээлэл устгуулах</a><a href="/dashboard">Самбар ↗</a>
@@ -99,6 +112,6 @@ function calculate(){
 }
 el('margin').oninput=el('plan').onchange=calculate;
 document.querySelectorAll('[data-plan]').forEach(a=>a.onclick=()=>{el('plan').value=a.dataset.plan;calculate()});
-if(location.protocol==='file:')document.querySelectorAll('a[href^="/"]').forEach(a=>a.href='https://ai-agent-person-liart.vercel.app'+a.getAttribute('href'));
+if(location.protocol==='file:')document.querySelectorAll('a[href^="/"]').forEach(a=>a.href='https://app.geregechat.com'+a.getAttribute('href'));
 render();calculate();
 </script></body></html>

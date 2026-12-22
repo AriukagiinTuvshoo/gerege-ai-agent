@@ -43,10 +43,10 @@ DOCUMENTS = {
 def render_policy(path):
     title, body = DOCUMENTS[path]
     operator = escape(os.getenv("SERVICE_OPERATOR_NAME", "").strip() or "Гэрэгэ AI · Хувь хүн эрхлэн ажиллуулдаг үйлчилгээ")
-    address = os.getenv("PRIVACY_CONTACT_EMAIL", "").strip() or "tuvshii0331@gmail.com"
+    address = os.getenv("PRIVACY_CONTACT_EMAIL", "").strip() or "tuvshoo0331@gmail.com"
     contact = "Үйлчилгээ нээлгэсэн сувгаараа админтай, эсвэл худалдан авсан байгууллагынхаа ажилтантай холбогдоно уу."
     if re.fullmatch(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}", address):
-        contact = f'<a href="mailto:{address}">{address}</a>'
+        contact = f'<a href="mailto:{address}">{address}</a> · <a href="https://www.facebook.com/profile.php?id=61597248926884" target="_blank" rel="noopener noreferrer">Gerege AI · Facebook</a>'
     return f"""<!doctype html><html lang="mn"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} — Гэрэгэ AI</title><style>
