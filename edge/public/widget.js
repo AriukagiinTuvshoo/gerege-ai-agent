@@ -1,5 +1,32 @@
 (function() {
   const currentScript = document.currentScript;
+  // New public stores run in a separate origin and never receive owner cookies from the host script.
+  const slug=currentScript?.dataset.store;
+  if(slug){
+    if(!/^[a-f0-9-]{36}$/.test(slug))return;
+    const server=new URL(currentScript.src).origin;
+    const install=()=>{
+      const frame=document.createElement('iframe');
+      frame.title='Gerege дэлгүүр';
+      frame.referrerPolicy='no-referrer';
+      frame.style.cssText='position:fixed;right:12px;bottom:84px;width:min(400px,calc(100vw - 24px));height:min(660px,calc(100dvh - 104px));border:0;border-radius:22px;background:white;box-shadow:0 14px 44px #14254c38;z-index:2147483645';
+      frame.hidden=true;
+      const button=document.createElement('button');
+      button.type='button';
+      button.style.cssText='position:fixed;right:16px;bottom:18px;color:white;background:#224ce0;font:600 16px system-ui;border:none;border-radius:24px;padding:14px 20px;z-index:2147483646;cursor:pointer';
+      button.textContent='Чатлах';
+      button.setAttribute('aria-expanded','false');
+      button.onclick=()=>{
+        if(!frame.src)frame.src=server+'/s/'+slug+'?embed=1';
+        frame.hidden=!frame.hidden;
+        button.setAttribute('aria-expanded',String(!frame.hidden));
+        button.textContent=frame.hidden?'Чатлах':'Хаах';
+      };
+      document.body.append(button,frame);
+    };
+    if(document.body)install();else document.addEventListener('DOMContentLoaded',install,{once:true});
+    return;
+  }
   const serverUrl = currentScript && currentScript.getAttribute('data-server')
     ? currentScript.getAttribute('data-server').replace(/\/$/, '')
     : new URL(currentScript.src).origin;

@@ -1,0 +1,14 @@
+main,nav{max-width:760px}
+h2.inbox{margin-top:26px}
+.links,.actions{display:flex;flex-wrap:wrap;gap:6px 16px}
+.links a,.actions button{max-width:100%;white-space:normal}
+.actions button{flex:1 1 156px;padding:10px 12px}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff4ff;padding:14px 16px;border-radius:4px 16px 16px;color:#16356c;max-height:35vh;overflow:auto}
+textarea{display:block;resize:vertical;font-family:inherit;font-size:16px;line-height:1.5;color:inherit;border:1px solid #acbbd2;border-radius:12px;padding:12px;width:100%;margin:8px 0 12px}
+dialog{border:0;box-shadow:0 12px 70px #12234130;border-radius:18px;color:inherit;padding:22px;width:min(92vw,460px)}
+dialog::backdrop{background:#10244388}
+#notice:not(:empty){padding:10px 14px;border-left:3px solid #2756d9;background:#e9efff}
+article h2{font-size:16px}
+article .row{flex-wrap:wrap}
+time{color:#51617b;font-size:14px}
+@media(max-width:450px){.links{gap:0}.row{flex-wrap:wrap}.panel{padding:14px}}

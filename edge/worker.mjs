@@ -3,6 +3,10 @@ import {autopilot} from './autopilot.mjs'
 import {imports} from './imports.mjs'
 import {sample} from './assistant.mjs'
 import {overview} from './overview.mjs'
+import {commerce} from './commerce.mjs'
+import {storefront,storeSettings} from './storefront.mjs'
+import {operator} from './operator.mjs'
+import {telegramSettings} from './telegram.mjs'
 import {widget} from './widget.mjs'
 import {admin} from './admin.mjs'
 import {media} from './media.mjs'
@@ -80,6 +84,7 @@ async function handle(req,env,ctx){
  if(u.origin!==env.APP_ORIGIN || u.protocol!=='https:') return fail(403,'Origin')
  const read=name=>req.headers.get('cookie')?.split(/; */).find(x=>x.startsWith('__Host-'+name+'='))?.split('=')[1]
  const get=req.method==='GET'
+ if(path.startsWith('/s/')||path.startsWith('/api/store/'))return storefront(req,env,consume,hash)
  if(path==='/api/widget/chat')return widget(req,env,consume,hash)
  if(get&&path==='/api/manychat')return response({method:'POST',authentication:'required'})
  if(path==='/telegram/webhook'){
@@ -92,7 +97,9 @@ async function handle(req,env,ctx){
  if(['/api/signup/billing/callback','/api/signup/billing/renew'].includes(path)||path.startsWith('/pay/'))return await subscriptions(req,env,null,{})||fail(404,'Олдсонгүй.')
  if(path==='/webhook')return channels(req,env,null,null,ctx)
  if(path==='/api/fintech/qpay/callback')return orders(req,env,null,null)
- if(get && (['/','/login','/signup','/dashboard','/billing','/scanner','/widget.js','/pilot.js','/automation','/automation.js','/automation.css','/imports','/imports.js','/offers.js'].includes(path)||/^\/static\/dashboard-ui\/[\w.-]+\.(css|woff2|txt)$/.test(path))){
+ if(get && (['/','/login','/signup','/dashboard','/billing','/scanner','/widget.js','/pilot.js','/automation','/automation.js','/automation.css','/imports','/imports.js','/offers.js',
+   '/commerce','/commerce.js','/commerce.css','/operator','/operator.js','/operator.css',
+   '/storefront','/storefront.js','/storefront-qr.js','/storefront.css','/telegram','/telegram.js'].includes(path)||/^\/static\/dashboard-ui\/[\w.-]+\.(css|woff2|txt)$/.test(path))){
    const legacy=['/dashboard','/billing','/scanner'].includes(path)
    const asset=await env.ASSETS.fetch(new Request(new URL(['/','/login','/signup'].includes(path)?'/':path,u)))
    const out=new Response(asset.body,asset)
@@ -104,7 +111,7 @@ async function handle(req,env,ctx){
  if(get && path==='/api/signup/providers')return response({google:Boolean(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.PILOT_EMAILS)})
  if(get && path==='/api/live')return response({status:'ok'})
  if(get && ['/api/ready','/api/health'].includes(path)){
-   const required=['sessions','shops','fb_flow','fb_pages','fb_inbox','shop_orders','conversations','sync_events','usage_limits','bridge_events','fb_replies','fb_comments','lead_details','assistant_settings','appointments','cargo_packages','comment_rules','referral_links','retention_rules','channel_messages','plan_invoices','integration_flags','shop_sheets','executive_settings','campaign_drafts','office_activity','shop_profiles','operator_messages','catalog_snapshots','daily_dispatch','fb_dispatch','autopilot','bot_quotes','bot_offers','page_checks','usage_daily','pilot_targets','fb_jobs','fb_ingress']
+   const required=['sessions','shops','fb_flow','fb_pages','fb_inbox','shop_orders','conversations','sync_events','usage_limits','bridge_events','fb_replies','fb_comments','lead_details','assistant_settings','appointments','cargo_packages','comment_rules','referral_links','retention_rules','channel_messages','plan_invoices','integration_flags','shop_sheets','executive_settings','campaign_drafts','office_activity','shop_profiles','operator_messages','catalog_snapshots','daily_dispatch','fb_dispatch','autopilot','bot_quotes','bot_offers','page_checks','usage_daily','pilot_targets','fb_jobs','fb_ingress','crm_links','crm_stock','crm_reserved','crm_people','store_contacts','storefronts','telegram_quotes','telegram_bots','telegram_delivery']
    const rows=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view')").all()
    const present=new Set(rows.results.map(r=>r.name))
    if(required.some(name=>!present.has(name)))return fail(503,'D1 schema incomplete')
@@ -157,6 +164,10 @@ async function handle(req,env,ctx){
  if(shop && path.startsWith('/api/orders'))return (await orders(req,env,{...shop,owner:auth.subject},b))||fail(404,'Олдсонгүй.')
  if(shop){
    if((b.id!=null && b.id!==shop.id)||(b.page_id!=null && b.page_id!==shop.id))return fail(403,'Эрхгүй.')
+   if(path==='/api/commerce')return commerce(req,env,shop,b)
+   if(path==='/api/storefront')return storeSettings(req,env,shop,b)
+   if(path==='/api/telegram')return telegramSettings(req,env,shop,b)
+   if(path==='/api/operator'||path==='/api/operator/approve')return operator(req,env,shop,b)
    if(path.startsWith('/api/imports/'))return (await imports(req,env,{...shop,owner:auth.subject},b))||fail(404,'Олдсонгүй.')
    if(['/api/autopilot','/api/autopilot/offers','/api/autopilot/check','/api/autopilot/thread','/api/autopilot/preview'].includes(path))return autopilot(req,env,shop,b)
    if(path.startsWith('/api/admin/'))return isAdmin?(await admin(req,env,shop,b)||fail(404,'Олдсонгүй.')):fail(403,'Эрхгүй.')

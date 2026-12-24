@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="mn"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telegram дэлгүүр · Gerege AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6ff;color:#122850;font:16px/1.55 system-ui,sans-serif}
+main{max-width:850px;margin:auto;padding:24px 16px 80px}a{color:#214bd8;display:inline-block;padding:10px 0}
+h1,h2{line-height:1.23;margin:.7em 0 .4em}h1{font-size:clamp(26px,5vw,37px);letter-spacing:-1px}h2{font-size:20px}
+section{background:white;border:1px solid #d9e1fa;border-radius:22px;padding:clamp(18px,4vw,32px);margin:18px 0;overflow-wrap:anywhere}
+p{margin:10px 0;color:#47597a}button,input{font:inherit;min-height:46px;border:1px solid #ccd7f0;border-radius:12px;padding:10px 15px}
+button{background:#244dd6;color:white;cursor:pointer;font-weight:600;max-width:100%;margin:6px 0}button.secondary{background:#edf3ff;color:#2043b8}
+button.danger{background:white;color:#a22841}button:disabled{opacity:.6}input:not([type=checkbox]){width:100%;margin:7px 0}
+label{display:block;font-weight:600}label.consent{display:flex;gap:12px;align-items:center;font-weight:400;min-height:48px}
+input[type=checkbox]{min-height:22px;width:22px;flex-shrink:0}#state{font-weight:bold;color:#244dd6}
+#result{white-space:pre-wrap;background:#eef6ff;padding:16px;border-radius:14px}
+#notice{color:#8d2141;font-weight:600;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #cf7000;outline-offset:3px}[hidden]{display:none!important}
+</style><script src="/telegram.js" defer></script></head>
+<body><main><a href="/commerce">← Борлуулалтын төв</a>
+<h1>Telegram дэлгүүр</h1><p id="shop">Дэлгүүрийн төлөвийг шалгаж байна…</p>
+<p id="notice" role="alert"></p><a href="/login" id="login" hidden>Нэвтрэх</a>
+<div id="settings" hidden>
+<section><h2>Ботын холболт</h2><p id="state" aria-live="polite"></p>
+<div id="linked" hidden>
+<a id="open" target="_blank" rel="noopener noreferrer">Ботоо Telegram дээр нээх ↗</a>
+<p id="last"></p><button id="check" class="secondary">Холболт шалгах</button>
+<button id="disconnect" class="danger">Салгах</button><p id="health" role="status"></p>
+</div>
+<form id="connect" hidden autocomplete="off">
+<p>1. <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">BotFather ↗</a> дээр <b>/newbot</b> гэж бичээд зөвхөн энэ дэлгүүрт зориулсан шинэ бот үүсгэнэ.</p>
+<p>2. Токен нь ботыг удирдах эрхтэй. Зөвхөн доорх талбарт оруулна уу. Өөр системийн идэвхтэй webhook-ийг солихгүй.</p>
+<label>BotFather токен<input required id="token" type="password" autocomplete="new-password" maxlength="120" spellcheck="false"></label>
+<label class="consent"><input id="confirm" type="checkbox" required>Энэ бот хувийн чатад автоматаар хариулж, худалдан авагч баталбал төлбөр хүлээсэн захиалга үүсгэхийг зөвшөөрч байна.</label>
+<button>Бот холбох</button>
+</form>
+<p>Хэрэглэгч /start эсвэл /menu гэж бичиж бараагаа үзнэ. Барааны нэр, тоог бичсэний дараа «Тийм» гэж батална. /cancel нь үнийн саналыг хаана. Бодит төлбөр авахгүй.</p>
+</section>
+<section><h2>Үнийн санал турших</h2><p>Дэлгүүрийн каталог дээр тооцно. Telegram руу мессеж илгээхгүй, захиалга үүсгэхгүй.</p>
+<form id="preview"><label>Худалдан авагчийн асуулт<input id="question" maxlength="500" required value="/menu"></label>
+<button>Хариу харах</button></form>
+<p id="result" role="status" hidden></p><a href="/imports">Каталог шинэчлэх →</a>
+</section></div></main></body></html>

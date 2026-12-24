@@ -1,4 +1,4 @@
-import {readPost,resolvePhoto} from './channels.mjs'
+import {credentials,readPost,resolvePhoto} from './channels.mjs'
 import {parsePost} from './catalog.mjs'
 export class SourceError extends Error {}
 const numeric=x=>typeof x==='string'&&/^\d{1,32}$/.test(x)
@@ -30,6 +30,32 @@ export function selection(input,kind,page){
   if(!numeric(value))reject()
   return {kind,value}
 }
+// Only inspect the first page of IDs. Never consume provider paging URLs or ingest messages.
+export async function commentReceipt(env,shop,source){
+  const {page,post}=await selectedPost(env,shop,source)
+  const {token,base}=await credentials(env,shop.id,page)
+  const unavailable=new SourceError('Meta-аас коммент уншиж чадсангүй. Дараа дахин шалгана уу.')
+  let res,data
+  try{
+    res=await fetch(base+post+'/comments?fields=id&limit=50',{
+      headers:{authorization:'Bearer '+token},redirect:'manual',signal:AbortSignal.timeout(5000)
+    })
+    data=await res.json()
+  }catch{throw unavailable}
+  if(!res.ok||data?.error){
+    if(data?.error?.code===190)throw new SourceError('Facebook холболтын хугацаа дууссан эсвэл хүчингүй байна. Эрхээ шинэчилнэ үү.')
+    if([10,200].includes(data?.error?.code))throw new SourceError('Meta коммент унших эрх олгосонгүй. Хуудасны зөвшөөрлөө шалгана уу.')
+    throw unavailable
+  }
+  if(!Array.isArray(data?.data)||data.data.length>50)throw unavailable
+  const ids=[...new Set(data.data.map(c=>c?.id))]
+  if(ids.some(id=>typeof id!=='string'||!/^\d{1,32}(?:_\d{1,32})?$/.test(id)))throw unavailable
+  const row=await env.DB.prepare(
+    'SELECT count(*) AS matched FROM fb_comments WHERE shop_id=? AND page_id=? AND post_id=? AND comment_id IN (SELECT value FROM json_each(?))'
+  ).bind(shop.id,page,post,JSON.stringify(ids)).first()
+  return {checked:ids.length,matched:row.matched,more:Boolean(data.paging?.next)}
+}
+
 export async function selectedPost(env,shop,source){
   const page=(await env.DB.prepare("SELECT page_id FROM fb_pages WHERE shop_id=? AND status='active'").bind(shop.id).first())?.page_id
   if(!page)throw new SourceError('Эхлээд Facebook хуудсаа холбоно уу.')

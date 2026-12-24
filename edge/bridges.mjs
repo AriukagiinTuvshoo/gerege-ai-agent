@@ -1,3 +1,4 @@
+import {managedBot,telegramMessage} from './telegram.mjs'
 import {quoteChat} from './catalog.mjs'
 
 const respond=(status,data={ok:false})=>Response.json(data,{status,headers:{'cache-control':'no-store'}})
@@ -32,7 +33,12 @@ export async function bridges(req,env){
   const shop=telegram?telegram[1]:req.headers.get('x-gerege-shop')
   const key=telegram?req.headers.get('x-telegram-bot-api-secret-token'):
     req.headers.get('authorization')?.match(/^Bearer ([\w-]+)$/i)?.[1]
-  if(!await authorized(env.BRIDGE_SECRETS_JSON,shop,provider,key))return respond(403)
+  let bot=null
+  if(!await authorized(env.BRIDGE_SECRETS_JSON,shop,provider,key)){
+    if(!telegram||!/^tg_[a-f0-9]{32}$/.test(key||''))return respond(403)
+    try{bot=await managedBot(env,shop,key)}catch{return respond(503)}
+    if(!bot)return respond(403)
+  }
   if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return respond(415)
   const size=Number(req.headers.get('content-length'))
   if(!Number.isInteger(size)||size<=0||size>32768)return respond(413)
@@ -44,6 +50,11 @@ export async function bridges(req,env){
   const sender=identity(telegram?msg.chat.id:msg.subscriber_id)
   const id=identity(telegram?body.update_id:body.event_id)
   const text=typeof msg.text==='string'?msg.text.trim():''
+  if(bot){
+    if(!Number.isSafeInteger(body.update_id)||body.update_id<0||!Number.isSafeInteger(msg.chat.id)||
+        msg.chat.id<1||msg.from?.id!==msg.chat.id||!text||text.length>2000)return respond(200,{ok:true,ignored:true})
+    try{return await telegramMessage(env,bot,id,sender,text,msg.date)}catch{return respond(503)}
+  }
   if(!id||!sender||!text||text.length>2000)return respond(422)
   try{
     const db=(sql,...args)=>env.DB.prepare(sql).bind(...args)

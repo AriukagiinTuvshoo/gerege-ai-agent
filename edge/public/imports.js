@@ -144,6 +144,21 @@ function showFacebook(panel,fb,shop,body,preview){
   add(panel,'h3','Эх пост · '+fb.post)
   const link=add(panel,'a','Facebook дээр зураг, тайлбарыг нээх ↗')
   link.href=fb.link;link.target='_blank';link.rel='noreferrer noopener'
+  const check=add(panel,'button','Комментын ирэлтийг шалгах')
+  check.type='button'
+  const status=add(panel,'p','Meta дээр харагдах эхний 50 хүртэлх комментыг тулгана. Хариу илгээхгүй.')
+  status.setAttribute('role','status')
+  check.onclick=async()=>{
+    check.disabled=true
+    status.textContent='Meta болон Gerege-ийн бүртгэлийг шалгаж байна…'
+    try{
+      const result=await api('imports/comment-receipt',{id:shop.id,revision:body.revision,sources:[{type:'facebook',kind:'story',text:fb.post}]})
+      status.textContent=result.checked
+        ? 'Meta-аас шалгасан '+result.checked+' комментоос '+result.matched+' нь Gerege-д ижил дугаараар бүртгэгдсэн.'+(result.more?' Цааш коммент байж болно.':'')
+        : 'Meta энэ постын харагдах коммент буцаасангүй.'
+    }catch(e){status.textContent=e.message}
+    finally{check.disabled=false}
+  }
   const copy=add(panel,'p',fb.message)
   copy.style.whiteSpace='pre-wrap'
   add(panel,'p','Дурдсан дүн · '+fb.prices.map(n=>n.toLocaleString('en-US')+'₮').join(' / '))

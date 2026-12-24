@@ -135,7 +135,7 @@ export async function channels(req,env,shop,body,ctx){
     env.META_APP_SECRET&&env.META_VERIFY_TOKEN?.length>=16&&/^[A-Za-z0-9+/]{43}=$/.test(env.FB_ENCRYPTION_KEY))
   const db=(sql,...params)=>env.DB.prepare(sql).bind(...params)
   const get=req.method==='GET'
-  if(path==='reply'&&env.META_OUTBOUND_ENABLED!=='true')return error('fb_outbound_disabled',403)
+  if(path==='reply'&&(env.META_OUTBOUND_ENABLED!=='true'||env.META_TRIAL_ONLY==='true'))return error('fb_outbound_disabled',403)
   if(get&&path==='status'){
     const row=await db("SELECT page_id,name FROM fb_pages WHERE shop_id=? AND status='active'",shop.id).first()
     return json({enabled,facebook_id:row?.page_id||null,page_name:row?.name||null})
@@ -151,8 +151,23 @@ export async function channels(req,env,shop,body,ctx){
       shop.id,body.mid,now()-86400+30,now()).first()
     if(!inbound)return error('fb_reply_unavailable',404)
     const token=await seal(key,'page:'+shop.id+':'+inbound.page_id,inbound.secret,true)
-    const reserved=await db(`INSERT OR IGNORE INTO fb_replies(shop_id,page_id,mid,status,created)
-      VALUES(?,?,?,'pending',?)`,shop.id,inbound.page_id,body.mid,now()).run()
+    // Reserve against the reviewed snapshot and the latest inbound in one statement.
+    // Legacy manual replies and the automatic sender share this unique reservation.
+    const reserved=body.reviewVersion!=null?
+      await db(`INSERT OR IGNORE INTO fb_replies(shop_id,page_id,mid,status,created)
+        SELECT i.shop_id,i.page_id,i.mid,'pending',unixepoch() FROM fb_inbox i
+        JOIN shops s ON s.id=i.shop_id AND s.revision=?
+        JOIN fb_pages p ON p.shop_id=i.shop_id AND p.page_id=i.page_id AND p.status='active' AND p.secret=?
+        WHERE i.shop_id=? AND i.page_id=? AND i.mid=? AND i.sender=?
+         AND i.created BETWEEN unixepoch()-86369 AND unixepoch()
+         AND NOT EXISTS(SELECT 1 FROM shop_profiles WHERE shop=i.shop_id AND active=0)
+         AND NOT EXISTS(SELECT 1 FROM fb_inbox n WHERE n.shop_id=i.shop_id AND n.page_id=i.page_id
+           AND n.sender=i.sender AND (n.created>i.created OR (n.created=i.created AND n.rowid>i.rowid)))
+         AND NOT EXISTS(SELECT 1 FROM fb_dispatch d WHERE d.shop_id=i.shop_id AND d.page_id=i.page_id
+           AND d.kind='message' AND d.mid=i.mid AND d.status IN ('pending','sent','unconfirmed'))`,
+         body.reviewVersion,inbound.secret,shop.id,body.reviewPage,body.mid,inbound.sender).run():
+      await db(`INSERT OR IGNORE INTO fb_replies(shop_id,page_id,mid,status,created)
+        VALUES(?,?,?,'pending',?)`,shop.id,inbound.page_id,body.mid,now()).run()
     if(!reserved.meta.changes)return error('fb_reply_already_attempted',409)
     if(automatic(env)){
       await db("INSERT INTO conversations(shop,thread,takeover,reason,updated) VALUES(?,?,1,'operator',unixepoch()) ON CONFLICT(shop,thread) DO UPDATE SET takeover=1,reason='operator',updated=unixepoch()",shop.id,'facebook:'+inbound.sender).run()

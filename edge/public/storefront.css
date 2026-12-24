@@ -1,0 +1,33 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5fc;color:#102244;font:16px/1.55 system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:clamp(12px,4vw,32px);overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0 0 12px}
+h1{font-size:clamp(25px,5vw,38px);line-height:1.15;letter-spacing:-.04em}
+h2{font-size:21px;letter-spacing:-.02em}
+h3{font-size:17px}
+p{color:#465875}
+a{color:#1846bd;display:inline-flex;align-items:center;min-height:44px;max-width:100%;word-break:break-word}
+.wordmark{color:#224ce0;font-weight:800;display:block;margin-bottom:16px}
+.box{background:white;border:1px solid #dae2f2;border-radius:22px;padding:clamp(14px,3vw,24px);margin:16px 0;box-shadow:0 5px 20px #153c8210}
+label{display:grid;gap:6px;margin:14px 0;font-weight:600}
+.inline{grid-template-columns:auto 1fr;align-items:center;min-height:44px;gap:12px;cursor:pointer}
+input,button,textarea{font:inherit;min-width:0;min-height:46px;padding:10px 13px;border:1px solid #acbbd5;border-radius:13px;width:100%;color:inherit}
+input[type=checkbox]{width:24px;height:24px;min-height:24px;grid-area:1/1;accent-color:#224ce0}
+textarea{height:125px}
+button{background:#224ce0;color:white;cursor:pointer;border:0;font-weight:650}
+button:disabled{opacity:.65;cursor:not-allowed}
+button.soft{background:#e9efff;color:#173da5}
+:focus-visible{outline:3px solid #ec9119;outline-offset:3px}
+canvas{display:block;width:min(280px,100%);height:auto;margin:auto}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,208px),1fr))}
+article{background:#fbfcff;border:1px solid #dfe6f2;border-radius:16px;padding:14px;display:flex;flex-direction:column}
+strong{display:block;font-size:21px;color:#2149ca;margin:0 0 8px}
+article p{font-size:14px}
+article button{margin-top:auto}
+.row{display:flex;gap:8px;margin-top:12px}
+.row button{width:auto}
+.feed{max-height:34vh;overflow:auto}
+.feed p,.status:not(:empty){border-radius:14px;padding:12px;background:#eef3ff;color:#193b83;font-weight:550}
+.feed .mine{background:#2048bc;color:white;margin-left:12%}
+.feed button{margin-bottom:12px}
+@media(max-width:460px){.row input{width:0;flex:1}.row button{font-size:15px;padding-inline:11px}h2{font-size:19px}.box{margin:12px 0}}

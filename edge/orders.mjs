@@ -132,5 +132,7 @@ export async function orders(req,env,shop,body){
     const m=merchant(env,row.shop_id)
     if(!m)return fail(503,'QPay тохируулаагүй.')
     return action?.[2]==='invoice'?await invoice(env,row,m):await check(env,row,m,isCallback)
-  }catch{return fail(503,'Үйлчилгээ түр саатлаа. Төлвөө шалгана уу.')}
+  }catch(e){
+    if(String(e?.message).includes('stock_unavailable'))return fail(409,'Үлдэгдэл хүрэлцэхгүй байна.')
+    return fail(503,'Үйлчилгээ түр саатлаа. Төлвөө шалгана уу.')}
 }

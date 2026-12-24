@@ -1,4 +1,4 @@
-import {selectedPost,SourceError} from './fbimport.mjs'
+import {commentReceipt,selectedPost,SourceError} from './fbimport.mjs'
 import {parsePost,validateCatalog} from './catalog.mjs'
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'private, no-store'}})
 const bad=(detail='Эх сурвалж, барааны үнэ эсвэл нөхцөлийг шалгана уу.')=>json({detail},422)
@@ -110,10 +110,17 @@ async function build(env,shop,sources){
 }
 export async function imports(req,env,shop,b){
   const {pathname,searchParams}=new URL(req.url)
-  if(!['/api/imports/preview','/api/imports/confirm'].includes(pathname))return json({detail:'Олдсонгүй.'},404)
+  if(!['/api/imports/preview','/api/imports/confirm','/api/imports/comment-receipt'].includes(pathname))return json({detail:'Олдсонгүй.'},404)
   if(req.method!=='POST')return json({detail:'POST шаардлагатай.'},405)
   if(!shop?.owner||!shop.id||b?.id!==shop.id||[b.page_id,b.shop_id,...searchParams.getAll('page_id')].some(v=>v!=null&&v!==shop.id))return json({detail:'Эрхгүй.'},403)
   if(b.revision!==shop.revision)return stale()
+  if(pathname.endsWith('/comment-receipt')){
+    if(!Array.isArray(b.sources)||b.sources.length!==1)return bad()
+    const source=b.sources[0]
+    if(source?.type!=='facebook'||typeof source.text!=='string'||source.text.length>2048)return bad()
+    try{return json(await commentReceipt(env,shop,source))}
+    catch(e){return e instanceof SourceError?bad(e.message):json({detail:'Комментын бүртгэл шалгахад алдаа гарлаа.'},503)}
+  }
   let preview
   try{preview=await build(env,shop,b.sources)}catch(e){
     if(e instanceof SourceError)return bad(e.message)
